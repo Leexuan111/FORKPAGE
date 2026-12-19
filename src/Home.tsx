@@ -13,18 +13,15 @@ import {
 } from "lucide-react";
 import type { Book } from "./types";
 
+function hash(title: string) {
+  return [...title].reduce((n, c) => n + c.charCodeAt(0), 0);
+}
+
 function Cover({ b }: { b: Book }) {
-  const n =
-    b.source === "体验"
-      ? ["零点回程", "灯塔以北", "山鬼借春"].indexOf(b.title)
-      : b.title.length % 3;
+  const n = hash(b.title) % 3;
   return (
     <svg viewBox="0 0 120 152" className="cover" aria-hidden="true">
-      <rect
-        width="120"
-        height="152"
-        fill={["#be2032", "#247c99", "#467566"][n]}
-      />
+      <rect width="120" height="152" fill={["#be2032", "#247c99", "#467566"][n]} />
       <circle cx="68" cy="61" r="39" fill="#ffebc5" />
       <g fill="#13141b">
         {n === 0 ? (
@@ -32,10 +29,7 @@ function Cover({ b }: { b: Book }) {
             <path d="M0 40h10v20h5V28h8v45h8V58h7v30h41V65h12V37h11v18h18v97H0Z" />
             <path fill="#ead4ae" d="M49 105h22l39 47H5Z" />
             <path d="M42 110V75q18-10 36 0v35z" />
-            <path
-              fill="#fcd994"
-              d="M47 79h26v12H47zm0 20h5v4h-5zm21 0h5v4h-5z"
-            />
+            <path fill="#fcd994" d="M47 79h26v12H47zm0 20h5v4h-5zm21 0h5v4h-5z" />
             <path d="M58 110h4l22 42H32Z" />
           </>
         ) : n === 1 ? (
@@ -48,13 +42,12 @@ function Cover({ b }: { b: Book }) {
           </>
         ) : (
           <>
-            <path d="M0 125l30-54 15 18 23-38 28 41 24-19v79H0" opacity=".55" />
-            <path d="M0 90l64 39 56-46v69H0Z M42 87h44v5H42zm5 9h34v3H47zm5-7h4v33h-4zm20 0h4v33h-4z" />
             <path
-              stroke="#151719"
-              strokeWidth="4"
-              d="M0 60L30 32l50-16M25 36L24 0"
+              d="M0 125l30-54 15 18 23-38 28 41 24-19v79H0"
+              opacity=".55"
             />
+            <path d="M0 90l64 39 56-46v69H0Z M42 87h44v5H42zm5 9h34v3H47zm5-7h4v33h-4zm20 0h4v33h-4z" />
+            <path stroke="#151719" strokeWidth="4" d="M0 60L30 32l50-16M25 36L24 0" />
             {Array.from({ length: 26 }, (_, i) => (
               <circle
                 key={i}
@@ -71,6 +64,7 @@ function Cover({ b }: { b: Book }) {
     </svg>
   );
 }
+
 export function Home({
   books,
   open,
@@ -97,7 +91,8 @@ export function Home({
             <strong>FORKPAGE</strong>
           </div>
           <button onClick={settings}>
-            <Settings2 size={18} /> API 设置
+            <Settings2 size={18} />
+            API 设置
           </button>
         </header>
         <img className="art" src="/story.svg" alt="书页上展开的岔路与城市" />
@@ -149,7 +144,10 @@ export function Home({
                 key={d}
                 aria-label={d < 0 ? "向左" : "向右"}
                 onClick={() =>
-                  shelf.current?.scrollBy({ left: d * 324, behavior: "smooth" })
+                  shelf.current?.scrollBy({
+                    left: d * 324,
+                    behavior: "smooth",
+                  })
                 }
               >
                 {d < 0 ? <ChevronLeft /> : <ChevronRight />}
@@ -158,22 +156,35 @@ export function Home({
           </div>
         </div>
         <div className="shelf" ref={shelf}>
-          {books.map((b) => {
+          {books.map((b, i) => {
             const step = b.nodes.find((n) => n.id === b.current);
+            const meta =
+              b.source === "体验"
+                ? `${b.arcs[0]?.summary ?? "体验"} / 免 API 试玩`
+                : b.builtin && !b.chapters.length
+                  ? b.arcs.length
+                    ? "内置长篇 / 全书结构已就绪"
+                    : "内置长篇 / 点击载入"
+                  : `${b.source} / ${b.chapters.length} 章`;
             return (
-              <button key={b.id} className="book" onClick={() => open(b)}>
+              <button
+                key={b.id}
+                className="book"
+                style={{ animationDelay: `${Math.min(i, 8) * 55}ms` }}
+                onClick={() => open(b)}
+              >
                 <Cover b={b} />
                 <div>
-                  <small>
-                    {b.source === "体验"
-                      ? `${b.arcs[0].summary} / 免 API 试玩`
-                      : b.source + " / " + b.chapters.length + " 章"}
-                  </small>
+                  <small>{meta}</small>
                   <h3>{b.title}</h3>
                   <span>
                     {step
                       ? `第 ${step.arc + 1} 篇 · ${step.role}`
-                      : `共 ${b.arcs.length} 篇`}
+                      : b.builtin && !b.chapters.length
+                        ? "长篇 · 点击载入正文"
+                        : b.arcs.length
+                          ? `共 ${b.arcs.length} 篇`
+                          : "待解析 · 分批生成"}
                   </span>
                   <b>{step ? "继续游玩" : "打开故事"}　↗</b>
                 </div>

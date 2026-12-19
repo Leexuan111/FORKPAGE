@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Book, Chapter, Config, Plan, Step, Turn } from "./types";
+import type { Book, Chapter, Config, Plan, Rule, Step, Turn } from "./types";
 
 const text = z.string().trim().min(1);
 const integer = z.number().int().safe().nonnegative();
@@ -12,6 +12,7 @@ async function request(
   input: string,
   signal: AbortSignal,
   limit: number,
+  jsonMode = false,
 ) {
   signal.throwIfAborted();
   const { format, full } = config;
@@ -64,9 +65,15 @@ async function request(
             ...common,
             messages: [{ role: "system", content: instructions }, user],
             max_tokens: limit,
+            // Moonshot 等 OpenAI 兼容服务的 JSON 模式可避免输出包裹 Markdown，
+            // 减少一次校验重试的 token 开销；仅对明确支持的域名开启。
+            ...(jsonMode &&
+            /(^|\.)moonshot\.(cn|ai)$/i.test(base.hostname)
+              ? { response_format: { type: "json_object" } }
+              : {}),
           };
   }
-  const timeout = AbortSignal.timeout(120000);
+  const timeout = AbortSignal.timeout(180000);
   const combined = AbortSignal.any([signal, timeout]);
   try {
     const response = await fetch(full ? url : base.href, {
@@ -131,7 +138,7 @@ async function request(
 }
 
 export async function test(config: Config, signal: AbortSignal): Promise<void> {
-  await request(config, "请简短回复。", "只回复 OK", signal, 128);
+  await request(config, "请简短回复。", "只回复 OK", signal, 1024);
 }
 
 async function generate<T>(
@@ -151,6 +158,7 @@ async function generate<T>(
       input,
       signal,
       limit,
+      true,
     );
     try {
       return schema.parse(
@@ -197,6 +205,70 @@ const plan = (count: number) =>
       .max(6)
       .refine((rs) => unique(rs.map((r) => r.name)), "属性不得重复"),
   });
+
+const batch = z.object({
+  merge: z.boolean(),
+  title: text.max(40),
+  summary: text.max(800),
+  roles: z.array(text.max(20)).max(12),
+  rules: z.array(rule).max(6),
+});
+
+/** 只处理接下来的一批章节，先让第一篇可玩，再继续向后补。 */
+export async function prepareNext(
+  config: Config,
+  book: Book,
+  signal: AbortSignal,
+): Promise<{
+  end: number;
+  merge: boolean;
+  title: string;
+  summary: string;
+  roles: string[];
+  rules: Rule[];
+}> {
+  const start = book.prepared ?? 0;
+  const { chapters } = book;
+  if (start >= chapters.length) throw new Error("全书已经解析完成");
+  const budget = 18000;
+  let end = start,
+    size = 0,
+    count = 0;
+  while (end < chapters.length && count < 18) {
+    const length = Math.min(chapters[end].text.length, 6000);
+    if (count && size + length > budget) break;
+    size += length;
+    end++;
+    count++;
+    if (size >= budget) break;
+  }
+  const first = start === 0;
+  const per = Math.max(1000, Math.floor(budget / (end - start)));
+  const previous = book.arcs.at(-1);
+  const result = await generate(
+    config,
+    signal,
+    `你在为长篇小说建立可分阶段游玩的结构。阅读本批原文，返回 {"merge":布尔,"title":"篇名","summary":"本篇概要","roles":["角色"],"rules":[{"name":"属性","max":100,"initial":80,"description":"含义、代价、恢复条件、危险阈值及失败条件"}]}。
+本批是第 ${start + 1} 至 ${end} 章。若这些章节仍属于上一篇的核心副本、任务或主线阶段，merge 为 true，title 沿用上一篇篇名；若核心目标已经解决或进入新的副本，merge 为 false 并起新篇名。summary 合并上一篇概要与本批内容，写清本篇目标、关键人物、地点、阶段结果和结束条件，800字内。
+${first ? "这是首批：roles 列出真实出场、可扮演的人物，主角在前，最多12人；rules 设计3至6项真正影响行动的属性，范围1至100，每步变化不超过上限20%，只反映原作设定。" : "这不是首批，roles 和 rules 都返回空数组。"}
+只概括原文支持的事实，不臆测，不改写原文。`,
+    {
+      previous: previous
+        ? { title: previous.title, summary: previous.summary }
+        : null,
+      chapters: chapters.slice(start, end).map((c, i) => ({
+        id: start + i,
+        title: c.title,
+        text: c.text.slice(0, per),
+      })),
+    },
+    batch,
+    8192,
+  );
+  if (first && (!result.roles.length || result.rules.length < 3))
+    throw new Error("模型没有给出完整的人物与属性，请重试");
+  return { ...result, roles: first ? result.roles : [], rules: first ? result.rules : [], end };
+}
 
 export async function analyze(
   config: Config,
@@ -335,19 +407,48 @@ export async function turn(
       ? book.nodes.find((n) => n.id === node?.parent)
       : undefined;
   }
+  if (chapterArc.start >= (book.prepared ?? book.chapters.length))
+    throw new Error("该篇章仍在解析，请稍候再试");
   const chapters = book.chapters.slice(
     chapterArc.start,
-    book.arcs[arc + 1]?.start,
+    book.arcs[arc + 1]?.start ?? book.prepared ?? book.chapters.length,
   );
-  const context = `${parent?.memory ?? ""}${action}`;
-  const relevant = chapters.filter((c) => c.title && context.includes(c.title));
-  const selected = [...new Set([...relevant, ...chapters])].slice(0, 6);
-  const reference = selected.map((c) => {
-    const start = Math.max(0, c.text.indexOf(role) - 200);
-    return {
-      title: c.title,
-      text: c.text.slice(start, start + Math.floor(6000 / selected.length)),
-    };
+  // 按当前行动、记忆与标题词元给章节打分，只把最相关的少量节选发给模型，
+  // 避免长副本（如上百章）每轮都发送篇首旧文、浪费 token 且稀释相关性。
+  const query = `${parent?.memory ?? ""}\n${parent?.scene ?? ""}\n${action}`;
+  const actionWords = (action.match(/[\u4e00-\u9fa5]{2,}/g) ?? [])
+    .map((w) => w.slice(0, 4))
+    .filter((w) => w.length >= 3);
+  const scored = chapters.map((c, i) => {
+    let score = 0;
+    const fullTitle = c.title ?? "";
+    const core = fullTitle
+      .replace(/^.*?第[0-9零〇一二三四五六七八九十百千]+[章节卷]\s*/, "")
+      .trim();
+    if (fullTitle.length >= 4 && query.includes(fullTitle)) score += 20;
+    if (core.length >= 2 && query.includes(core)) score += 10;
+    for (const token of core
+      .split(/[^\u4e00-\u9fa5A-Za-z0-9！？]+/)
+      .filter((t) => t.length >= 2)) {
+      if (query.includes(token)) score += 2;
+    }
+    if (role && c.text.includes(role)) score += 1;
+    const head = c.text.slice(0, 1400);
+    for (const w of actionWords) if (head.includes(w)) score += 1;
+    if (!parent && i < 3) score += 3 - i;
+    return { c, i, score };
+  });
+  const picked = scored
+    .sort((a, b) => b.score - a.score || a.i - b.i)
+    .slice(0, 5)
+    .sort((a, b) => a.i - b.i)
+    .map((x) => x.c);
+  if (!picked.length && chapters[0]) picked.push(chapters[0]);
+  const per = Math.floor(5200 / picked.length);
+  const reference = picked.map((c) => {
+    const anchor = role ? c.text.indexOf(role) : -1;
+    const start = Math.max(0, anchor > 400 ? anchor - 300 : 0);
+    return { title: c.title, text: c.text.slice(start, start + per) };
   });
   return generate(
     config,
@@ -370,5 +471,6 @@ export async function turn(
       action,
     },
     schema,
+    8192,
   );
 }

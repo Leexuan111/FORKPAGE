@@ -9,3 +9,6 @@ dist/
 .vscode/
 .DS_Store
 Thumbs.db
+public/novel-tianming.txt
+scripts/.tianming-checkpoint.json
+.trae-html-share-packages/

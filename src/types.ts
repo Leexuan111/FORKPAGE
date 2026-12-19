@@ -20,6 +20,8 @@ export type Turn = {
   stats: number[];
   memory: string;
   end: "play" | "dead" | "clear";
+  arc?: number;
+  point?: string;
 };
 export type Step = Turn & {
   id: string;
@@ -36,6 +38,8 @@ export type Book = Plan & {
   current?: string;
   updated: number;
   source: "导入" | "原创" | "体验";
+  prepared?: number; // 已分析完成的章节数
+  builtin?: string; // 内置小说文件的地址
 };
 export type Run = (job: (signal: AbortSignal) => Promise<void>) => void;
-export type Save = (book: Book) => Promise<void>;
+export type Save = (book: Book) => Promise<Book>;
