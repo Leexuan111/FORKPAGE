@@ -1,0 +1,512 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  --ink: #121115;
+  --red: #ed0936;
+  --paper: #f8f5eb;
+  background: var(--ink);
+  font:
+    16px/1.6 "Microsoft YaHei",
+    sans-serif;
+  color: var(--ink);
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  border: none;
+  background: var(--ink);
+  color: white;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  padding: 10px 16px;
+  font-weight: bold;
+  transition: 0.16s;
+}
+button:hover {
+  background: #39363e;
+  transform: translateY(-2px);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+button svg {
+  flex-shrink: 0;
+}
+.red,
+button.light:hover {
+  background: var(--red);
+  color: white;
+}
+.red:hover {
+  background: #cc002a;
+}
+.light {
+  background: #e8e5dc;
+  color: var(--ink);
+}
+.accent,
+i {
+  color: var(--red);
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+.row,
+.between,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.between {
+  justify-content: space-between;
+}
+.stack,
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+label {
+  gap: 8px;
+  font-weight: bold;
+}
+input:not([type="checkbox"]),
+textarea,
+select {
+  padding: 10px;
+  background: #fff;
+  border: 2px solid #222;
+  border-radius: 0;
+  width: 100%;
+  min-width: 0;
+}
+textarea {
+  resize: vertical;
+  min-height: 110px;
+}
+strong,
+.tag {
+  font: bold italic 14px Arial;
+  letter-spacing: 1px;
+}
+small {
+  font-size: 13px;
+  font-weight: normal;
+}
+.hero {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(#0002 0.7px, transparent 1px) 0 0/5px 5px,
+    var(--paper);
+  min-height: clamp(580px, 67vh, 830px);
+  display: flex;
+  align-items: center;
+  padding: 100px 7vw 62px;
+}
+.hero:before,
+.hero:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(#78021f55 1px, transparent 1.3px) 0 0/6px 6px,
+    var(--red);
+  clip-path: polygon(
+    61% 0,
+    100% 0,
+    100% 100%,
+    38% 100%,
+    50% 77%,
+    43% 79%,
+    55% 52%,
+    49% 55%,
+    60% 19%,
+    53% 24%
+  );
+}
+.hero:after {
+  background: var(--ink);
+  clip-path: polygon(0 97%, 44% 99%, 100% 94%, 100% 100%, 0 100%);
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: absolute;
+  inset: 24px 5vw auto;
+  z-index: 2;
+}
+header b {
+  font-size: 26px;
+  font-style: italic;
+  letter-spacing: -2px;
+  font-weight: 1000;
+}
+header strong {
+  border-left: 2px solid;
+  padding-left: 13px;
+}
+header button,
+.actions button {
+  transform: skew(-8deg);
+  box-shadow: 4px 4px var(--red);
+}
+header button {
+  box-shadow: 4px 4px var(--paper);
+}
+.art {
+  position: absolute;
+  width: 60%;
+  height: 92%;
+  right: -2%;
+  bottom: 0;
+  object-fit: contain;
+  pointer-events: none;
+}
+.intro {
+  position: relative;
+  z-index: 1;
+}
+.tag em {
+  background: var(--red);
+  color: white;
+  padding: 6px 10px;
+  display: inline-block;
+  transform: skew(-10deg);
+}
+.tag span {
+  margin-left: 7px;
+}
+.intro h1 {
+  width: fit-content;
+  font-size: clamp(116px, 10.6vw, 182px);
+  font-weight: 1000;
+  line-height: 1.04;
+  transform: rotate(-4deg) skew(-7deg);
+  color: white;
+  background: var(--ink);
+  padding: 2px 6px 12px;
+  margin: 26px 0 22px;
+  letter-spacing: -0.08em;
+  -webkit-text-stroke: 3px white;
+}
+.intro h1 span {
+  display: inline-block;
+  transform: rotate(8deg);
+  background: var(--red);
+  padding: 0 12px 9px 5px;
+  line-height: 1;
+  box-shadow: 6px 6px var(--ink);
+}
+.intro h1 small {
+  position: absolute;
+  color: var(--red);
+  font: 1000 italic 0.7em Arial;
+  top: -0.06em;
+  letter-spacing: -0.08em;
+  left: 105%;
+  -webkit-text-stroke: 3px var(--ink);
+  text-shadow: 5px 5px var(--ink);
+}
+.intro h2 {
+  font-size: clamp(26px, 2.4vw, 40px);
+  font-style: italic;
+  letter-spacing: -1px;
+  font-weight: 1000;
+}
+.intro p {
+  margin: 10px 0 26px;
+  color: #444;
+  line-height: 1.8;
+}
+.actions {
+  gap: 20px;
+}
+.actions button {
+  padding: 14px 20px;
+  font-size: 18px;
+}
+.actions .red {
+  box-shadow: 5px 5px var(--ink);
+}
+.actions svg {
+  width: 20px;
+}
+.library {
+  color: white;
+  padding: 24px 5vw 36px;
+  background: radial-gradient(#ffffff12 0.8px, transparent 1px) 0 0/6px 6px;
+}
+.library h2 {
+  font-style: italic;
+}
+.library strong {
+  color: #aaa;
+}
+.square {
+  padding: 6px;
+  border: 1px solid #666;
+}
+.shelf {
+  display: flex;
+  gap: 18px;
+  overflow: auto;
+  padding: 24px 6px;
+  scrollbar-width: thin;
+  scrollbar-color: #555 transparent;
+}
+.book,
+.new {
+  padding: 14px;
+  min-width: 300px;
+  justify-content: flex-start;
+  background: #242328;
+  text-align: left;
+  gap: 20px;
+  border: 1px solid #49484d;
+}
+.book:hover,
+.new:hover {
+  background: #343239;
+  border-color: var(--red);
+  box-shadow: 4px 4px var(--red);
+}
+.cover {
+  width: 104px;
+  box-shadow:
+    -3px 1px #999,
+    -6px 2px #111;
+  transform: rotate(-4deg);
+  margin-left: 5px;
+}
+.book h3 {
+  max-width: 155px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 21px;
+}
+.book span,
+.book small {
+  color: #ccc;
+  font-size: 13px;
+  font-weight: 400;
+}
+.book b {
+  display: block;
+  color: #ff5573;
+  font-size: 14px;
+  margin-top: 12px;
+}
+.new {
+  justify-content: center;
+  color: #bbb;
+  border: 2px dashed #555;
+  min-width: 185px;
+  background: none;
+}
+.mask {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #100f14c9;
+  padding: 16px;
+  z-index: 5;
+}
+.panel {
+  background: var(--paper);
+  width: min(760px, 100%);
+  max-height: 92dvh;
+  overflow: auto;
+  border: 3px solid var(--ink);
+  box-shadow: 7px 7px var(--red);
+  overflow-wrap: anywhere;
+}
+.bar {
+  position: sticky;
+  top: 0;
+  background: var(--ink);
+  color: white;
+  z-index: 1;
+  padding: 8px 18px;
+  font-size: 19px;
+  font-style: italic;
+  flex-wrap: nowrap;
+}
+.bar button {
+  padding: 6px;
+}
+.inside {
+  padding: 24px;
+}
+.bar b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reading {
+  white-space: pre-wrap;
+  line-height: 2;
+  font-size: 18px;
+  max-height: 45vh;
+  overflow: auto;
+}
+.stats {
+  flex: 1;
+  min-width: 105px;
+  font-size: 14px;
+}
+progress {
+  width: 100%;
+  display: block;
+  accent-color: var(--red);
+}
+.choice {
+  text-align: left;
+  justify-content: flex-start;
+}
+.notice {
+  background: #fff;
+  padding: 18px;
+  border-left: 5px solid var(--red);
+}
+.timeline {
+  max-height: 46vh;
+  overflow: auto;
+  display: grid;
+  gap: 6px;
+}
+.timeline button {
+  justify-content: flex-start;
+  text-align: left;
+}
+.panel p {
+  white-space: pre-wrap;
+}
+.panel h3 {
+  font-size: 19px;
+}
+@media (max-width: 1000px) {
+  .hero {
+    padding-left: 5vw;
+  }
+  .intro p {
+    max-width: 37vw;
+  }
+  .actions button {
+    font-size: 16px;
+    padding: 12px;
+  }
+  .art {
+    right: -6%;
+  }
+}
+@media (max-width: 760px) {
+  .hero {
+    padding: 80px 6vw 0;
+    display: block;
+    min-height: auto;
+  }
+  .hero:before {
+    clip-path: polygon(100% 29%, 100% 100%, 0 100%, 0 80%, 46% 62%, 32% 61%);
+  }
+  header {
+    top: 14px;
+  }
+  header button {
+    box-shadow: 3px 3px var(--red);
+    font-size: 14px;
+  }
+  .intro h1 {
+    font-size: 88px;
+    margin: 17px 0;
+  }
+  .intro p {
+    max-width: 86vw;
+    font-size: 14px;
+    margin: 6px 0 15px;
+  }
+  .art {
+    display: block;
+    position: relative;
+    width: 105%;
+    height: auto;
+    margin: -6px auto 0;
+    right: auto;
+  }
+  .actions {
+    gap: 14px;
+  }
+  .actions button {
+    padding: 10px 14px;
+    font-size: 15px;
+  }
+  .actions svg:last-child,
+  .library strong,
+  .square {
+    display: none;
+  }
+  .library {
+    padding: 16px 4vw;
+  }
+  .library .row {
+    gap: 6px;
+  }
+  .inside {
+    padding: 15px;
+  }
+  .book {
+    min-width: 274px;
+  }
+  .panel {
+    max-height: 94dvh;
+  }
+  .bar {
+    font-size: 16px;
+  }
+  .tag {
+    font-size: 12px;
+  }
+  .library h2 {
+    font-size: 20px;
+  }
+  .reading {
+    font-size: 16px;
+  }
+  .intro h2 {
+    font-size: 24px;
+  }
+}
+@media (max-width: 360px) {
+  header strong {
+    display: none;
+  }
+  .actions button {
+    padding: 9px;
+  }
+  .intro h1 {
+    font-size: 76px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
