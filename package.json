@@ -6,7 +6,10 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "check:tree": "esbuild scripts/check-tree.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/check-tree.mjs && node node_modules/.cache/check-tree.mjs",
-    "check:demos": "esbuild scripts/check-demos.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/check-demos.mjs && node node_modules/.cache/check-demos.mjs"
+    "check:demos": "esbuild scripts/check-demos.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/check-demos.mjs && node node_modules/.cache/check-demos.mjs",
+    "walk:demos": "esbuild scripts/demo-walk.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/demo-walk.mjs && node node_modules/.cache/demo-walk.mjs",
+    "metrics": "esbuild scripts/metrics.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/metrics.mjs && node node_modules/.cache/metrics.mjs",
+    "e2e": "node scripts/e2e.mjs"
   },
   "dependencies": {
     "react": "^19.1.0",

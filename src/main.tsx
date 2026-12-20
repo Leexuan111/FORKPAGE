@@ -1,21 +1,25 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import Dexie from "dexie";
 import { z } from "zod";
 import { CheckCircle2, Loader2, Trash2, X } from "lucide-react";
 import { Home } from "./Home";
 import Reader from "./Reader";
 import Studio from "./Studio";
+import Editor from "./Editor";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { demos } from "./demo";
 import { builtinBooks } from "./builtin";
 import { parseChapters } from "./parse";
 import { prepareNext, test } from "./ai";
+import { db, table } from "./db";
+import {
+  clearUsage,
+  getUsageSummary,
+  type UsageSummary,
+} from "./usage";
 import type { Book, Config, Run, Save } from "./types";
 import "./style.css";
 
-const db = new Dexie("forkpage");
-db.version(1).stores({ books: "id, updated" });
-const table = db.table<Book, string>("books");
 const str = z.string(),
   num = z.number().int().nonnegative();
 const backupSchema = z.object({
@@ -43,6 +47,7 @@ const backupSchema = z.object({
       end: z.enum(["dead", "play", "clear"]),
       point: str.optional(),
       next: z.array(z.string().nullable()).optional(),
+      actionNext: z.record(z.string(), z.string()).optional(),
       lane: str.optional(),
       baked: z.boolean().optional(),
     }),
@@ -123,10 +128,14 @@ function App() {
   const [draft, edit] = useState<Config>(),
     [msg, notify] = useState(""),
     [busy, setBusy] = useState(false);
+  const [usage, setUsage] = useState<UsageSummary | null>(null);
   // 书架管理：待确认删除的书、重命名目标、轻提示，以及被移除默认书的本地墓碑。
   const [confirmDel, setConfirmDel] = useState<Book[] | null>(null);
   const [renaming, setRenaming] = useState<Book | null>(null);
   const [nameDraft, setNameDraft] = useState("");
+  const [urlOpen, setUrlOpen] = useState(false);
+  const [urlDraft, setUrlDraft] = useState("");
+  const [editorOpen, setEditorOpen] = useState(false);
   const [toast, setToast] = useState("");
   const [hiddenIds, setHiddenIds] = useState<string[]>(() => {
     try {
@@ -234,7 +243,10 @@ function App() {
     return value;
   };
 
-  const settings = () => edit({ ...config });
+  const settings = () => {
+    edit({ ...config });
+    void getUsageSummary().then(setUsage);
+  };
 
   /** 确认弹窗中执行删除：清掉 IndexedDB 记录，并对静态默认书写墓碑防止复活。 */
   async function deleteBooks(list: Book[]) {
@@ -277,6 +289,34 @@ function App() {
     setToast("书名已更新");
   }
 
+  /** 从 URL 拉取 forkpage JSON 备份并走与本地恢复相同的校验入库。 */
+  async function importFromUrl() {
+    const url = urlDraft.trim();
+    if (!url) return;
+    await run(async () => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 20000);
+      try {
+        const res = await fetch(url, { signal: ctrl.signal });
+        if (!res.ok) throw new Error(`下载失败：HTTP ${res.status}`);
+        const text = await res.text();
+        const recovered = restore(text);
+        await save(recovered);
+        setUrlOpen(false);
+        setUrlDraft("");
+        setToast(`已导入《${recovered.title}》`);
+      } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError")
+          throw new Error("下载超时（20 秒），请检查链接或网络");
+        if (e instanceof TypeError)
+          throw new Error("无法读取该链接：请确认地址可公开访问且允许跨域（CORS）");
+        throw e;
+      } finally {
+        clearTimeout(timer);
+      }
+    });
+  }
+
   async function open(b: Book) {
     select(b);
     if (!b.builtin || b.chapters.length) return;
@@ -292,7 +332,11 @@ function App() {
     });
   }
 
-  function startPrep() {
+  /**
+   * 分批解析。once=true 时只跑一批（懒解析：先解析第一篇，玩到边界再续，最省额度）；
+   * once=false 时连续解析到全书完成。
+   */
+  function runPrep(once: boolean) {
     if (!book || prepCtrl.current) return;
     if (!config.key) return settings();
     const c = new AbortController();
@@ -337,6 +381,7 @@ function App() {
             done: result.end,
             total: cur.chapters.length,
           });
+          if (once) break;
         }
       } catch (e) {
         if (!c.signal.aborted)
@@ -347,6 +392,9 @@ function App() {
       }
     })();
   }
+
+  const startPrep = () => runPrep(false);
+  const prepOne = () => runPrep(true);
 
   function stopPrep() {
     prepCtrl.current?.abort();
@@ -387,6 +435,7 @@ function App() {
           back={() => select(undefined)}
           prep={prep}
           startPrep={startPrep}
+          prepOne={prepOne}
           stopPrep={stopPrep}
         />
       ) : (
@@ -402,6 +451,21 @@ function App() {
           onDelete={(list) => list.length && setConfirmDel(list)}
           onRename={openRename}
           onRestoreDefaults={restoreDefaults}
+          createScript={() => setEditorOpen(true)}
+          importUrl={() => {
+            setUrlDraft("");
+            setUrlOpen(true);
+          }}
+        />
+      )}
+      {editorOpen && (
+        <Editor
+          onClose={() => setEditorOpen(false)}
+          onSave={async (b) => {
+            await save(b);
+            setEditorOpen(false);
+            setToast(`剧本《${b.title}》已保存到书架`);
+          }}
         />
       )}
       {prep && !book && (
@@ -508,6 +572,87 @@ function App() {
             <small>
               密钥仅用于当前页面，刷新后需重新输入。请确认地址可信；小说内容会直接发往该服务，需支持浏览器跨域请求。
             </small>
+
+            <div className="settingsGroup">
+              <b className="settingsTitle">省钱模式与用量预算</b>
+              <label className="row">
+                <input
+                  type="checkbox"
+                  checked={!!draft.economy}
+                  onChange={(e) => edit({ ...draft, economy: e.target.checked })}
+                />
+                经济模式：每轮只检索 3 个章节节选、缩短记忆与输出上限，明显降低 token 消耗
+              </label>
+              <label>
+                解析 / 创作专用模型 ID（可填更便宜的模型，留空则统一使用上方主模型）
+                <input
+                  placeholder="例如 mini / lite / flash 类模型"
+                  value={draft.cheapModel ?? ""}
+                  onChange={(e) =>
+                    edit({ ...draft, cheapModel: e.target.value })
+                  }
+                />
+              </label>
+              <label>
+                每日 token 上限（本机统计，0 或留空为不限制；达到后阻止新的模型请求）
+                <input
+                  type="number"
+                  min={0}
+                  step={1000}
+                  placeholder="不限制"
+                  value={draft.dailyTokenLimit ?? ""}
+                  onChange={(e) =>
+                    edit({
+                      ...draft,
+                      dailyTokenLimit:
+                        e.target.value === ""
+                          ? undefined
+                          : Math.max(0, Math.floor(Number(e.target.value)) || 0),
+                    })
+                  }
+                />
+              </label>
+              {usage && (
+                <div className="usageBox">
+                  <div className="usageGrid">
+                    <div className="usageCell">
+                      <b>{usage.today.toLocaleString()}</b>
+                      <span>今日 token</span>
+                    </div>
+                    <div className="usageCell">
+                      <b>{usage.week.toLocaleString()}</b>
+                      <span>近 7 天</span>
+                    </div>
+                    <div className="usageCell">
+                      <b>{usage.total.toLocaleString()}</b>
+                      <span>累计 token</span>
+                    </div>
+                    <div className="usageCell">
+                      <b>{usage.requests}</b>
+                      <span>请求次数</span>
+                    </div>
+                  </div>
+                  <small className="muted">
+                    分类请求：游玩 {usage.byKind.turn} · 解析{" "}
+                    {usage.byKind.prepare} · 创作 {usage.byKind.create} · 测试{" "}
+                    {usage.byKind.test}（用量取自服务商响应，部分服务商不返回则记
+                    0；统计仅存本机）
+                  </small>
+                  <button
+                    type="button"
+                    className="ghost"
+                    onClick={() =>
+                      void clearUsage().then(async () =>
+                        setUsage(await getUsageSummary()),
+                      )
+                    }
+                  >
+                    清空用量统计
+                  </button>
+                </div>
+              )}
+            </div>
+
             <div className="row">
               <button
                 onClick={() =>
@@ -624,6 +769,44 @@ function App() {
           </form>
         </Dialog>
       )}
+      {urlOpen && (
+        <Dialog title="从链接导入剧本 JSON" close={() => setUrlOpen(false)}>
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void importFromUrl();
+            }}
+          >
+            <label>
+              剧本文件的公开直链（forkpage 导出的 .json）
+              <input
+                type="url"
+                required
+                autoFocus
+                placeholder="https://example.com/my-story.json"
+                value={urlDraft}
+                onChange={(e) => setUrlDraft(e.target.value)}
+              />
+            </label>
+            <small className="muted">
+              链接需允许浏览器跨域访问（CORS）；导入内容会经过与本地恢复相同的完整性校验。
+            </small>
+            <div className="row">
+              <button className="red" type="submit" disabled={!urlDraft.trim() || busy}>
+                {busy ? "下载校验中…" : "导入"}
+              </button>
+              <button
+                type="button"
+                className="light"
+                onClick={() => setUrlOpen(false)}
+              >
+                取消
+              </button>
+            </div>
+          </form>
+        </Dialog>
+      )}
       {toast && (
         <div className="toast ok">
           <CheckCircle2 size={16} />
@@ -633,4 +816,17 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <ErrorBoundary>
+    <App />
+  </ErrorBoundary>,
+);
+
+// 生产环境注册离线外壳 Service Worker（开发环境不注册，避免缓存干扰 HMR）。
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      /* 离线外壳注册失败不影响应用本身 */
+    });
+  });
+}

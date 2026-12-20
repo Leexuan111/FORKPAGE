@@ -1,0 +1,19 @@
+{
+  "name": "岔页 FORKPAGE · AI 互动小说",
+  "short_name": "岔页",
+  "description": "导入小说或可视化编写分支剧本，让每个选择写出不同结局。",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8f5eb",
+  "theme_color": "#be2032",
+  "icons": [
+    {
+      "src": "/story.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   ArrowLeft,
   BookMarked,
@@ -7,15 +7,51 @@ import {
   Loader2,
   RotateCcw,
   ScrollText,
+  Share2,
   Sparkles,
   Square,
   Skull,
+  Trophy,
+  Volume2,
   Wand2,
 } from "lucide-react";
 import { turn } from "./ai";
 import { demoTurn } from "./demo";
 import { CANON_LANE } from "./tianming/canon";
+import { getBookUsage } from "./usage";
+import {
+  getEndings,
+  recordEnding,
+  type EndingRecord,
+} from "./endings";
 import type { Book, Config, Run, Save, Step } from "./types";
+
+type ViewId = "play" | "read" | "info" | "history" | "gallery";
+type ReaderPrefs = {
+  fontSize: number;
+  lineHeight: number;
+  theme: "paper" | "sepia" | "dark";
+};
+
+const PREFS_KEY = "fork-reader-prefs-v1";
+
+function loadPrefs(): ReaderPrefs {
+  const fallback: ReaderPrefs = {
+    fontSize: 17,
+    lineHeight: 1.9,
+    theme: "paper",
+  };
+  try {
+    return {
+      ...fallback,
+      ...(JSON.parse(
+        localStorage.getItem(PREFS_KEY) || "{}",
+      ) as Partial<ReaderPrefs>),
+    };
+  } catch {
+    return fallback;
+  }
+}
 
 type Props = {
   book: Book;
@@ -26,6 +62,7 @@ type Props = {
   back: () => void;
   prep: { id: string; done: number; total: number } | null;
   startPrep: () => void;
+  prepOne: () => void;
   stopPrep: () => void;
 };
 
@@ -94,6 +131,7 @@ export default function Reader({
   back,
   prep,
   startPrep,
+  prepOne,
   stopPrep,
 }: Props) {
   const demo = b.source === "体验";
@@ -101,17 +139,159 @@ export default function Reader({
   const prepared = b.prepared ?? (b.roles.length ? b.chapters.length : 0);
   const remain = Math.max(0, b.chapters.length - prepared);
   const activePrep = prep?.id === b.id ? prep : null;
-  const [view, setView] = useState<"play" | "read" | "info" | "history">(
-    p ? "play" : "info",
-  );
+  const [view, setView] = useState<ViewId>(p ? "play" : "info");
   const [chapter, setChapter] = useState(0);
   const [input, setInput] = useState("");
   const [role, setRole] = useState(b.roles[0] ?? "");
   const [pending, setPending] = useState(false);
+  const [prefs, setPrefs] = useState<ReaderPrefs>(loadPrefs);
+  const [endings, setEndings] = useState<EndingRecord[]>(() =>
+    getEndings(b.id),
+  );
+  const [bookUsage, setBookUsage] = useState(0);
+  const [speaking, setSpeaking] = useState(false);
   const scrollBox = useRef<HTMLDivElement>(null);
   const index = new Map(b.nodes.map((n, i) => [n.id, i + 1]));
   const currentArc = p ? b.arcs[p.arc] : undefined;
   const nextArc = p ? b.arcs[p.arc + 1] : undefined;
+
+  // 阅读偏好持久化。
+  useEffect(() => {
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    } catch {
+      /* ignore */
+    }
+  }, [prefs]);
+
+  // 本书用量：节点数变化（一次游玩落库）后刷新。
+  useEffect(() => {
+    let alive = true;
+    void getBookUsage(b.id).then((u) => {
+      if (alive) setBookUsage(u);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [b.id, b.nodes.length]);
+
+  // 抵达结局节点 → 写入图鉴。
+  useEffect(() => {
+    if (p && (p.end === "dead" || p.end === "clear")) {
+      setEndings(recordEnding(b, p));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p?.id]);
+
+  // 卸载时停止朗读。
+  useEffect(() => {
+    return () => {
+      try {
+        window.speechSynthesis?.cancel();
+      } catch {
+        /* ignore */
+      }
+    };
+  }, []);
+
+  function toggleSpeak() {
+    if (!p || !("speechSynthesis" in window)) return;
+    const synth = window.speechSynthesis;
+    if (speaking) {
+      synth.cancel();
+      setSpeaking(false);
+      return;
+    }
+    synth.cancel();
+    const utter = new SpeechSynthesisUtterance(p.scene);
+    utter.lang = "zh-CN";
+    utter.rate = 1.05;
+    utter.onend = () => setSpeaking(false);
+    utter.onerror = () => setSpeaking(false);
+    setSpeaking(true);
+    synth.speak(utter);
+  }
+
+  // 结局分享卡：本地 Canvas 生成 PNG，不经过任何网络。
+  function downloadShareCard(node: Step) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 900;
+    canvas.height = 1200;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const isDead = node.end === "dead";
+    const grad = ctx.createLinearGradient(0, 0, 0, 1200);
+    if (isDead) {
+      grad.addColorStop(0, "#2b2330");
+      grad.addColorStop(1, "#141018");
+    } else {
+      grad.addColorStop(0, "#7a2e2e");
+      grad.addColorStop(1, "#2a1418");
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 900, 1200);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(255,255,255,0.62)";
+    ctx.font = "28px 'Microsoft YaHei', sans-serif";
+    ctx.fillText("岔页 FORKPAGE · 结局卡", 450, 120);
+
+    ctx.fillStyle = "#f7e9d8";
+    ctx.font = "bold 64px 'Microsoft YaHei', sans-serif";
+    const title = b.title.length > 12 ? `${b.title.slice(0, 12)}…` : b.title;
+    ctx.fillText(title, 450, 240);
+
+    ctx.fillStyle = isDead ? "#d8a7b1" : "#f0c987";
+    ctx.font = "bold 44px 'Microsoft YaHei', sans-serif";
+    ctx.fillText(
+      isDead ? "这条路线到此为止 · 陨落" : `结局 · ${currentArc?.title ?? `第 ${node.arc + 1} 篇`}`,
+      450,
+      340,
+    );
+
+    // 结局正文自动换行。
+    ctx.fillStyle = "rgba(247,233,216,0.92)";
+    ctx.font = "32px 'Microsoft YaHei', sans-serif";
+    const maxWidth = 720;
+    const lineHeight = 52;
+    const paragraphs = node.scene.split("\n").filter(Boolean);
+    const lines: string[] = [];
+    for (const para of paragraphs) {
+      let line = "";
+      for (const ch of para) {
+        if (ctx.measureText(line + ch).width > maxWidth && line) {
+          lines.push(line);
+          line = ch;
+        } else {
+          line += ch;
+        }
+      }
+      if (line) lines.push(line);
+    }
+    const maxLines = 11;
+    const shown = lines.slice(0, maxLines);
+    if (lines.length > maxLines) shown[maxLines - 1] = `${shown[maxLines - 1].slice(0, -1)}…`;
+    let y = 440;
+    for (const line of shown) {
+      ctx.fillText(line, 450, y);
+      y += lineHeight;
+    }
+
+    ctx.fillStyle = "rgba(255,255,255,0.55)";
+    ctx.font = "26px 'Microsoft YaHei', sans-serif";
+    const date = new Date().toLocaleDateString("zh-CN");
+    ctx.fillText(
+      `${date} · 已收集 ${endings.length} 个结局`,
+      450,
+      1090,
+    );
+    ctx.fillText("每个选择都是一条分叉 · forkpage", 450, 1140);
+
+    const a = document.createElement("a");
+    a.download = `${b.title}-${node.id}.png`;
+    a.href = canvas.toDataURL("image/png");
+    a.click();
+  }
 
   function jump(node: Step) {
     run(async () => {
@@ -127,7 +307,12 @@ export default function Reader({
    * 从预制主线发起时为它单开一条独立支线（lane 取新节点 id）；
    * 支线内的后续行动（无论自由输入还是 AI 选项）都继承同一条 lane。
    */
-  async function advance(action: string, parent?: Step, custom = false) {
+  async function advance(
+    action: string,
+    parent?: Step,
+    custom = false,
+    optionIndex?: number,
+  ) {
     if (!demo && !config.key) return settings();
     if (!demo && !b.roles.length) return;
     const arc = parent ? parent.arc + Number(parent.end === "clear") : 0;
@@ -161,7 +346,28 @@ export default function Reader({
           lane,
           baked: false,
         };
-        await save({ ...b, nodes: [...b.nodes, node], current: node.id });
+        // 把新节点固化回父节点：系统选项写 next[index]，自由行动写 actionNext[文本]。
+        // 回退后重选同一分支即可零请求直达，不再重复消耗 token。
+        let nodes = [...b.nodes, node];
+        if (parent) {
+          const pi = nodes.findIndex((n) => n.id === parent.id);
+          if (pi >= 0) {
+            const updated: Step = { ...nodes[pi] };
+            if (custom) {
+              updated.actionNext = {
+                ...(updated.actionNext ?? {}),
+                [action]: id,
+              };
+            } else if (optionIndex !== undefined) {
+              const next = [...(updated.next ?? [])];
+              while (next.length <= optionIndex) next.push("");
+              next[optionIndex] = id;
+              updated.next = next;
+            }
+            nodes[pi] = updated;
+          }
+        }
+        await save({ ...b, nodes, current: node.id });
         setInput("");
         setView("play");
         scrollBox.current?.scrollTo({ top: 0, behavior: "smooth" });
@@ -171,7 +377,7 @@ export default function Reader({
     }
   }
 
-  /** 点击系统选项：预制分支命中 next 时零请求即时跳转；否则回退到模型生成。 */
+  /** 点击系统选项：已固化（预制或此前生成过）的分支零请求即时跳转；否则请求模型。 */
   function chooseOption(option: string, index: number, parent: Step) {
     const targetId = parent.next?.[index];
     const target = targetId
@@ -181,8 +387,53 @@ export default function Reader({
       jump(target);
       return;
     }
-    void advance(option, parent);
+    void advance(option, parent, false, index);
   }
+
+  /** 自由行动：同一父节点下重复提交相同文本时走缓存，零请求。 */
+  function submitFreeAction(raw: string, parent: Step) {
+    const action = raw.trim();
+    if (!action) return;
+    const cachedId = parent.actionNext?.[action];
+    const cached = cachedId
+      ? b.nodes.find((n) => n.id === cachedId)
+      : undefined;
+    if (cached) {
+      jump(cached);
+      return;
+    }
+    void advance(action, parent, true);
+  }
+
+  // 键盘快捷键：数字 1-9 选选项，Esc 回退一步；输入框聚焦时不拦截。
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (view !== "play" || pending || !p || p.end !== "play") return;
+      const el = e.target as HTMLElement | null;
+      if (
+        el &&
+        (el.tagName === "INPUT" ||
+          el.tagName === "TEXTAREA" ||
+          el.tagName === "SELECT" ||
+          el.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === "Escape" && p.parent) {
+        const parentNode = b.nodes.find((n) => n.id === p.parent);
+        if (parentNode) jump(parentNode);
+        return;
+      }
+      if (/^[1-9]$/.test(e.key)) {
+        const i = Number(e.key) - 1;
+        const option = p.options[i];
+        if (option) chooseOption(option, i, p);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, pending, p?.id, b.nodes]);
 
   /** 通关/跨篇按钮：预制 clear 节点直接进入下一篇 root，不调用模型。 */
   function continueFromClear(parent: Step) {
@@ -259,7 +510,16 @@ export default function Reader({
   );
 
   return (
-    <div className="reader">
+    <div
+      className="reader"
+      data-theme={prefs.theme}
+      style={
+        {
+          "--read-size": `${prefs.fontSize}px`,
+          "--read-lh": prefs.lineHeight,
+        } as CSSProperties
+      }
+    >
       <header className="rhead">
         <button className="ghost" onClick={back} aria-label="返回书架">
           <ArrowLeft />
@@ -279,6 +539,7 @@ export default function Reader({
               ["read", "原文", ScrollText],
               ["info", "篇章", Sparkles],
               ["history", "时间线", Clock3],
+              ["gallery", "图鉴", Trophy],
             ] as const
           ).map(([id, label, Icon]) => (
             <button
@@ -372,6 +633,15 @@ export default function Reader({
                     <span>{p.role}</span>
                     <span className="muted">节点 #{index.get(p.id)}</span>
                     <span className="saved">已自动保存</span>
+                    <button
+                      type="button"
+                      className={`speakBtn${speaking ? " on" : ""}`}
+                      onClick={toggleSpeak}
+                      title={speaking ? "停止朗读" : "朗读当前场景（本机语音，不耗 API）"}
+                    >
+                      {speaking ? <Square size={14} /> : <Volume2 size={14} />}
+                      {speaking ? "停止" : "朗读"}
+                    </button>
                   </div>
                   {trail.map((node) => (
                     <p className="past" key={node.id}>
@@ -409,8 +679,7 @@ export default function Reader({
                           className="freeAction"
                           onSubmit={(e) => {
                             e.preventDefault();
-                            if (input.trim())
-                              void advance(input.trim(), p, true);
+                            if (input.trim()) submitFreeAction(input, p);
                           }}
                         >
                           <input
@@ -434,17 +703,26 @@ export default function Reader({
                           换一个选择继续。
                         </p>
                       </div>
-                      {p.parent && (
+                      <div className="row endingActions">
+                        {p.parent && (
+                          <button
+                            className="light"
+                            onClick={() =>
+                              jump(b.nodes.find((n) => n.id === p.parent)!)
+                            }
+                          >
+                            <RotateCcw size={16} />
+                            回到上一个节点
+                          </button>
+                        )}
                         <button
                           className="light"
-                          onClick={() =>
-                            jump(b.nodes.find((n) => n.id === p.parent)!)
-                          }
+                          onClick={() => downloadShareCard(p)}
                         >
-                          <RotateCcw size={16} />
-                          回到上一个节点
+                          <Share2 size={16} />
+                          保存结局卡
                         </button>
-                      )}
+                      </div>
                     </div>
                   ) : (
                     <div className="ending">
@@ -461,14 +739,32 @@ export default function Reader({
                           继承结局，进入「{nextArc?.title ?? "下一段旅程"}」
                         </button>
                       ) : remain > 0 ? (
-                        <button className="light" onClick={startPrep}>
-                          {activePrep ? "正在准备后续篇章…" : "继续解析后续篇章"}
-                        </button>
+                        <div className="row endingActions">
+                          <button
+                            className="red"
+                            onClick={prepOne}
+                            disabled={!!activePrep}
+                          >
+                            {activePrep
+                              ? "正在解析…"
+                              : "只解析下一批（省额度）"}
+                          </button>
+                          <button className="light" onClick={startPrep}>
+                            解析全书剩余 {remain} 章
+                          </button>
+                        </div>
                       ) : demo ? (
                         <small>体验剧本到此结束，可在时间线里尝试其他分支。</small>
                       ) : (
-                        <small>全书完。打开时间线，可以探索其他结局。</small>
+                        <small>全书完。打开图鉴或时间线，可以探索其他结局。</small>
                       )}
+                      <button
+                        className="light shareEnding"
+                        onClick={() => downloadShareCard(p)}
+                      >
+                        <Share2 size={16} />
+                        保存结局卡
+                      </button>
                     </div>
                   )}
                   {p.parent && !pending && (
@@ -617,21 +913,30 @@ export default function Reader({
                       <button
                         className="red"
                         disabled={!b.chapters.length || !!activePrep}
-                        onClick={config.key ? startPrep : settings}
+                        onClick={config.key ? prepOne : settings}
+                        title="只解析第一批，能进入第一篇游玩即可，最省额度"
                       >
                         {activePrep
                           ? "正在解析…"
                           : config.key
-                            ? "开始分批解析"
+                            ? "只解析第一批（省额度）"
                             : "先配置 API"}
+                      </button>
+                      <button
+                        className="light"
+                        disabled={!b.chapters.length || !!activePrep}
+                        onClick={startPrep}
+                        title="连续解析全书所有批次"
+                      >
+                        解析全书
                       </button>
                       <button className="light" onClick={settings}>
                         模型 · {config.model || "未配置"}
                       </button>
                     </div>
                     <small>
-                      每批约 1.8 万字符，按原文估算会产生模型用量；随时可以暂停，
-                      下次继续。
+                      建议先只解析第一批：第一篇即可游玩，后续在结局页或本页按需续解析。
+                      每批约 1.8 万字符，按原文估算产生模型用量；随时可以暂停，下次继续。
                     </small>
                   </>
                 )}
@@ -649,6 +954,165 @@ export default function Reader({
                   <small>包含正文、篇章、全部分支与当前进度，不含密钥。</small>
                 </div>
               </section>
+
+              <section className="card">
+                <div className="cardHead">
+                  <h3>阅读设置</h3>
+                  <small>仅保存在本机</small>
+                </div>
+                <label className="prefLine">
+                  <span>正文字号 · {prefs.fontSize}px</span>
+                  <input
+                    type="range"
+                    min={15}
+                    max={22}
+                    step={1}
+                    value={prefs.fontSize}
+                    onChange={(e) =>
+                      setPrefs((prev) => ({
+                        ...prev,
+                        fontSize: Number(e.target.value),
+                      }))
+                    }
+                  />
+                </label>
+                <label className="prefLine">
+                  <span>行距 · {prefs.lineHeight.toFixed(1)}</span>
+                  <input
+                    type="range"
+                    min={1.6}
+                    max={2.3}
+                    step={0.1}
+                    value={prefs.lineHeight}
+                    onChange={(e) =>
+                      setPrefs((prev) => ({
+                        ...prev,
+                        lineHeight: Number(e.target.value),
+                      }))
+                    }
+                  />
+                </label>
+                <div className="row themeRow">
+                  {(
+                    [
+                      ["paper", "纸白"],
+                      ["sepia", "米黄"],
+                      ["dark", "夜间"],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`light themeChip${prefs.theme === id ? " active" : ""}`}
+                      onClick={() =>
+                        setPrefs((prev) => ({ ...prev, theme: id }))
+                      }
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <small>对剧情正文与原文页同时生效；快捷键：数字键 1-9 选项，Esc 回退。</small>
+              </section>
+            </div>
+          )}
+
+          {view === "gallery" && (
+            <div className="galleryView">
+              {(() => {
+                const bakedEndings = b.nodes.filter(
+                  (n) =>
+                    n.baked && (n.end === "dead" || n.end === "clear"),
+                );
+                const knownIds = new Set(endings.map((e) => e.nodeId));
+                const locked = bakedEndings.filter(
+                  (n) => !knownIds.has(n.id),
+                );
+                const total = bakedEndings.length || endings.length;
+                const pct = total
+                  ? Math.round((endings.length / total) * 100)
+                  : 0;
+                return (
+                  <>
+                    <section className="card galleryHeadCard">
+                      <div className="cardHead">
+                        <h3>结局图鉴</h3>
+                        <small>
+                          {endings.length}
+                          {bakedEndings.length
+                            ? ` / ${bakedEndings.length}`
+                            : ""}{" "}
+                          个已收集
+                        </small>
+                      </div>
+                      {bakedEndings.length > 0 && (
+                        <div className="galleryMeter">
+                          <i style={{ width: `${pct}%` }} />
+                        </div>
+                      )}
+                      <p className="muted">
+                        抵达陨落或通关节点会自动收录，记录仅保存在本机浏览器。
+                        点击已收集卡片可直接回到结局现场。
+                      </p>
+                    </section>
+                    <div className="endingGrid">
+                      {endings.map((rec) => {
+                        const node = b.nodes.find(
+                          (n) => n.id === rec.nodeId,
+                        );
+                        return (
+                          <button
+                            type="button"
+                            key={rec.nodeId}
+                            className={`endingCard ${rec.kind}`}
+                            disabled={!node}
+                            onClick={() => node && jump(node)}
+                            title={node ? "回到结局现场" : "节点不在当前书中"}
+                          >
+                            <span className="ecIcon">
+                              {rec.kind === "dead" ? (
+                                <Skull size={22} />
+                              ) : (
+                                <Sparkles size={22} />
+                              )}
+                            </span>
+                            <b>{rec.title}</b>
+                            <small className="ecAction">{rec.action}</small>
+                            <small className="ecDate">
+                              {new Date(rec.at).toLocaleString("zh-CN", {
+                                month: "2-digit",
+                                day: "2-digit",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </small>
+                          </button>
+                        );
+                      })}
+                      {locked.map((n) => (
+                        <div className="endingCard locked" key={n.id}>
+                          <span className="ecIcon">
+                            <Trophy size={22} />
+                          </span>
+                          <b>尚未发现的结局</b>
+                          <small>
+                            第 {n.arc + 1} 篇 ·{" "}
+                            {n.end === "dead" ? "陨落分支" : "通关结局"}
+                          </small>
+                          <small className="ecLockHint">
+                            回到剧情，换一个选择试试
+                          </small>
+                        </div>
+                      ))}
+                    </div>
+                    {!endings.length && !locked.length && (
+                      <p className="muted">
+                        还没有任何结局。去剧情里走到陨落或通关，结局会出现在这里。
+                      </p>
+                    )}
+                  </>
+                );
+              })()}
             </div>
           )}
 
@@ -758,10 +1222,25 @@ export default function Reader({
               )}
             </div>
           )}
+          {bookUsage > 0 && (
+            <div className="card usageSide">
+              <div className="cardHead">
+                <h3>本书用量</h3>
+                <small>本机统计</small>
+              </div>
+              <p className="usageBig">
+                {bookUsage.toLocaleString()}
+                <small> tokens</small>
+              </p>
+              <p className="muted">
+                选项与自由行动再次选择已生成分支时零请求；重复阅读不消耗额度。
+              </p>
+            </div>
+          )}
           <div className="card tips">
             <h3>怎么玩</h3>
             <p>选择会改变数值与人物关系，危险行动前会有提示。</p>
-            <p>想换一种结局，从时间线回到任意节点即可。</p>
+            <p>数字键 1-9 快速选择，Esc 回退一步；想换结局可到时间线跳转。</p>
           </div>
         </aside>
       </div>

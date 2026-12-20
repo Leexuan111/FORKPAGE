@@ -15,8 +15,12 @@ import {
   Pencil,
   Trash2,
   RotateCcw,
+  Trophy,
+  Workflow,
+  Link2,
 } from "lucide-react";
 import type { Book } from "./types";
+import { allEndingCounts } from "./endings";
 
 function hash(title: string) {
   return [...title].reduce((n, c) => n + c.charCodeAt(0), 0);
@@ -82,6 +86,8 @@ export function Home({
   onDelete,
   onRename,
   onRestoreDefaults,
+  createScript,
+  importUrl,
 }: {
   books: Book[];
   open: (b: Book) => void;
@@ -96,11 +102,16 @@ export function Home({
   onDelete: (books: Book[]) => void;
   onRename: (b: Book) => void;
   onRestoreDefaults: () => void;
+  /** 打开可视化分支剧本编辑器 */
+  createScript?: () => void;
+  /** 从 URL 导入 JSON 剧本 */
+  importUrl?: () => void;
 }) {
   const shelf = useRef<HTMLDivElement>(null);
   const [manage, setManage] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const savedSet = new Set(savedIds);
+  const endingCounts = allEndingCounts();
   const allPicked = books.length > 0 && picked.length === books.length;
   function togglePick(id: string) {
     setPicked((prev) =>
@@ -149,6 +160,13 @@ export function Home({
               自由创作
               <ArrowUpRight />
             </button>
+            {createScript && (
+              <button className="scriptEntry" onClick={createScript}>
+                <Workflow />
+                可视化剧本
+                <ArrowUpRight />
+              </button>
+            )}
           </div>
         </div>
       </section>
@@ -160,6 +178,12 @@ export function Home({
             <strong>BOOKSHELF</strong>
           </div>
           <div className="row">
+            {importUrl && (
+              <button onClick={importUrl} title="从链接导入 forkpage JSON 剧本">
+                <Link2 size={18} />
+                链接导入
+              </button>
+            )}
             <button onClick={restore}>
               <ArchiveRestore size={18} />
               恢复备份
@@ -269,6 +293,12 @@ export function Home({
                             : "待解析 · 分批生成"}
                     </span>
                     <b>{step ? "继续游玩" : "打开故事"}　↗</b>
+                    {endingCounts[b.id] ? (
+                      <span className="bookEndings">
+                        <Trophy size={12} />
+                        已收集 {endingCounts[b.id]} 个结局
+                      </span>
+                    ) : null}
                   </div>
                 </button>
                 {manage && (

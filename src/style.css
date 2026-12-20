@@ -1423,3 +1423,275 @@ button.danger:hover {
   }
 }
 
+/* ===== 省钱模式 / 用量面板（API 设置） ===== */
+.settingsGroup {
+  margin-top: 12px;
+  padding-top: 14px;
+  border-top: 2px dashed #12111533;
+  display: grid;
+  gap: 10px;
+}
+.settingsTitle {
+  font-size: 14px;
+  letter-spacing: 0.08em;
+}
+.usageBox {
+  border: 2px solid var(--ink);
+  background: #fffdf7;
+  box-shadow: 3px 3px 0 #1211151f;
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+}
+.usageGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.usageCell {
+  display: grid;
+  gap: 3px;
+  justify-items: center;
+  padding: 9px 4px;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+}
+.usageCell b {
+  font-size: 15px;
+}
+.usageCell span {
+  font-size: 11px;
+  opacity: 0.62;
+}
+.errorDetail {
+  max-height: 38vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.7;
+  margin: 0;
+}
+
+/* ===== Reader：朗读 / 结局操作 / 用量侧卡 ===== */
+.speakBtn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1.5px solid var(--ink);
+  background: #fffdf7;
+  color: var(--ink);
+  padding: 3px 10px;
+  font-size: 12px;
+  line-height: 1.6;
+  box-shadow: 2px 2px 0 #12111526;
+}
+.speakBtn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.speakBtn.on {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+.endingActions {
+  margin-top: 14px;
+  align-items: center;
+}
+.shareEnding {
+  margin-top: 12px;
+}
+.usageSide .usageBig {
+  font-size: 26px;
+  font-weight: 800;
+  margin: 4px 0 6px;
+}
+.usageSide .usageBig small {
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.6;
+}
+
+/* ===== Reader：阅读偏好（字号 / 行距 / 主题） ===== */
+.reader .scene {
+  font-size: var(--read-size, clamp(17px, 1.55vw, 21px));
+  line-height: var(--read-lh, 2.1);
+}
+.reader .chapterText {
+  font-size: var(--read-size, 17px);
+  line-height: var(--read-lh, 2.1);
+}
+.prefLine {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.prefLine input[type="range"] {
+  width: 100%;
+  accent-color: var(--red);
+}
+.themeRow {
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+.themeChip.active {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+.reader[data-theme="sepia"] {
+  background:
+    radial-gradient(#00000008 0.7px, transparent 1px) 0 0/5px 5px,
+    #f1e2c4;
+}
+.reader[data-theme="sepia"] .rhead {
+  background: rgba(241, 226, 196, 0.94);
+}
+/* 夜间模式只反相阅读主栏，保留侧栏与导航的品牌质感 */
+.reader[data-theme="dark"] {
+  background: #100f15;
+}
+.reader[data-theme="dark"] .rhead {
+  background: rgba(16, 15, 21, 0.94);
+  border-bottom-color: #000;
+}
+.reader[data-theme="dark"] .rhead h1,
+.reader[data-theme="dark"] .rhead small,
+.reader[data-theme="dark"] .rtabs button {
+  color: #ece6d8;
+}
+.reader[data-theme="dark"] .rtabs button.active {
+  background: #ece6d8;
+  color: #14121a;
+}
+.reader[data-theme="dark"] .rcol {
+  filter: invert(0.93) hue-rotate(180deg);
+}
+
+/* ===== 结局图鉴 ===== */
+.galleryView {
+  display: grid;
+  gap: 16px;
+}
+.galleryMeter {
+  height: 14px;
+  border: 2px solid var(--ink);
+  background: #fff;
+  overflow: hidden;
+  margin: 4px 0 8px;
+}
+.galleryMeter i {
+  display: block;
+  height: 100%;
+  background: var(--red);
+  transition: width 0.4s ease;
+}
+.endingGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(224px, 1fr));
+  gap: 14px;
+}
+.endingCard {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  text-align: left;
+  border: 2px solid var(--ink);
+  padding: 15px;
+  background: #fffdf7;
+  color: var(--ink);
+  box-shadow: 3px 3px 0 #1211151f;
+  min-height: 168px;
+}
+button.endingCard:hover:not(:disabled) {
+  transform: translate(-1px, -2px);
+  box-shadow: 5px 5px 0 var(--ink);
+}
+.endingCard.dead {
+  background: #f7edf0;
+}
+.endingCard.clear {
+  background: #fbf2df;
+}
+.endingCard.locked {
+  opacity: 0.72;
+  cursor: default;
+  background: repeating-linear-gradient(
+    -45deg,
+    #f4f1e8,
+    #f4f1e8 10px,
+    #ece7d7 10px,
+    #ece7d7 20px
+  );
+}
+.ecIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+}
+.endingCard.dead .ecIcon {
+  background: #e7c3cb;
+}
+.endingCard.clear .ecIcon {
+  background: #f0cf8e;
+}
+.ecAction {
+  font-size: 12.5px;
+  line-height: 1.6;
+  opacity: 0.78;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ecDate,
+.ecLockHint {
+  font-size: 11px;
+  opacity: 0.55;
+}
+
+/* ===== 书架：图鉴角标与编辑器入口 ===== */
+.bookEndings {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 7px;
+  width: fit-content;
+  font-size: 11.5px;
+  color: #8a5a17;
+  background: #f6e7c3;
+  border: 1.5px solid #d9b873;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+.hero .actions .scriptEntry {
+  background: var(--ink);
+  color: var(--paper);
+}
+.hero .actions .scriptEntry:hover {
+  background: var(--red);
+  border-color: var(--red);
+}
+
+@media (max-width: 620px) {
+  .usageGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .endingGrid {
+    grid-template-columns: 1fr;
+  }
+  .speakBtn {
+    margin-left: 0;
+  }
+}
+

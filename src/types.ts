@@ -4,6 +4,12 @@ export type Config = {
   full: boolean;
   model: string;
   key: string;
+  /** 经济模式：减少检索章节数、上下文与输出上限 */
+  economy?: boolean;
+  /** 结构化解析/创作专用的便宜模型；留空则统一使用 model */
+  cheapModel?: string;
+  /** 本机每日 token 软上限（按自然日，0/空为不限）；达到后阻止新请求 */
+  dailyTokenLimit?: number;
 };
 export type Chapter = { title: string; text: string };
 export type Arc = { title: string; start: number; summary: string }; // start 为从零开始的章节索引
@@ -31,6 +37,8 @@ export type Step = Turn & {
   arc: number;
   /** 与 options 按下标对齐：预制选项对应的内置节点 id；缺失时该选项走 AI 生成 */
   next?: (string | null)[];
+  /** 自由输入行动文本 -> 已生成节点 id 的持久缓存，回退重述同一行动时零请求直达 */
+  actionNext?: Record<string, string>;
   /** 时间线分组："canon" 为构建期预制主线；其他值为自定义行动开出的独立支线 id */
   lane?: string;
   /** 是否为书本构建时预制的节点（即时可达，不调用模型） */
