@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import {
   BookOpen,
   Settings2,
@@ -10,6 +10,11 @@ import {
   Bookmark,
   ArchiveRestore,
   Plus,
+  Check,
+  ListChecks,
+  Pencil,
+  Trash2,
+  RotateCcw,
 } from "lucide-react";
 import type { Book } from "./types";
 
@@ -72,6 +77,11 @@ export function Home({
   upload,
   write,
   restore,
+  savedIds,
+  hiddenCount,
+  onDelete,
+  onRename,
+  onRestoreDefaults,
 }: {
   books: Book[];
   open: (b: Book) => void;
@@ -79,8 +89,24 @@ export function Home({
   upload: () => void;
   write: () => void;
   restore: () => void;
+  /** 本地 IndexedDB 中已有存档记录的书 id（只有这些允许重命名） */
+  savedIds: string[];
+  /** 被移除的默认书（体验书/内置书）数量，用于显示恢复入口 */
+  hiddenCount: number;
+  onDelete: (books: Book[]) => void;
+  onRename: (b: Book) => void;
+  onRestoreDefaults: () => void;
 }) {
   const shelf = useRef<HTMLDivElement>(null);
+  const [manage, setManage] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const savedSet = new Set(savedIds);
+  const allPicked = books.length > 0 && picked.length === books.length;
+  function togglePick(id: string) {
+    setPicked((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  }
   return (
     <main>
       <section className="hero">
@@ -138,6 +164,17 @@ export function Home({
               <ArchiveRestore size={18} />
               恢复备份
             </button>
+            <button
+              className={manage ? "red" : ""}
+              aria-pressed={manage}
+              onClick={() => {
+                setManage((m) => !m);
+                setPicked([]);
+              }}
+            >
+              <ListChecks size={18} />
+              {manage ? "完成管理" : "管理书架"}
+            </button>
             {[-1, 1].map((d) => (
               <button
                 className="square"
@@ -155,6 +192,40 @@ export function Home({
             ))}
           </div>
         </div>
+        {manage && (
+          <div className="manageBar">
+            <button
+              className="light"
+              onClick={() =>
+                setPicked(allPicked ? [] : books.map((b) => b.id))
+              }
+            >
+              <Check size={16} />
+              {allPicked ? "清空选择" : "全选书架"}
+            </button>
+            <button
+              className="red danger"
+              disabled={!picked.length}
+              onClick={() => {
+                const list = books.filter((b) => picked.includes(b.id));
+                setPicked([]);
+                onDelete(list);
+              }}
+            >
+              <Trash2 size={16} />
+              删除所选{picked.length ? `（${picked.length}）` : ""}
+            </button>
+            <span className="muted">
+              管理模式下点击书籍可勾选；删除会一并清除本机游玩进度
+            </span>
+            {hiddenCount > 0 && (
+              <button className="restoreBtn" onClick={onRestoreDefaults}>
+                <RotateCcw size={16} />
+                恢复已移除的默认书（{hiddenCount}）
+              </button>
+            )}
+          </div>
+        )}
         <div className="shelf" ref={shelf}>
           {books.map((b, i) => {
             const step = b.nodes.find((n) => n.id === b.current);
@@ -166,35 +237,77 @@ export function Home({
                     ? "内置长篇 / 全书结构已就绪"
                     : "内置长篇 / 点击载入"
                   : `${b.source} / ${b.chapters.length} 章`;
+            const checked = picked.includes(b.id);
             return (
-              <button
+              <article
                 key={b.id}
-                className="book"
+                className={
+                  "book" +
+                  (manage ? " manageable" : "") +
+                  (checked ? " picked" : "")
+                }
                 style={{ animationDelay: `${Math.min(i, 8) * 55}ms` }}
-                onClick={() => open(b)}
               >
-                <Cover b={b} />
-                <div>
-                  <small>{meta}</small>
-                  <h3>{b.title}</h3>
-                  <span>
-                    {step
-                      ? `第 ${step.arc + 1} 篇 · ${step.role}`
-                      : b.builtin && !b.chapters.length
-                        ? "长篇 · 点击载入正文"
-                        : b.arcs.length
-                          ? `共 ${b.arcs.length} 篇`
-                          : "待解析 · 分批生成"}
+                <button
+                  className="bookMain"
+                  aria-label={
+                    manage ? `选择《${b.title}》` : `打开《${b.title}》`
+                  }
+                  onClick={() => (manage ? togglePick(b.id) : open(b))}
+                >
+                  <Cover b={b} />
+                  <div className="bookInfo">
+                    <small>{meta}</small>
+                    <h3>{b.title}</h3>
+                    <span>
+                      {step
+                        ? `第 ${step.arc + 1} 篇 · ${step.role}`
+                        : b.builtin && !b.chapters.length
+                          ? "长篇 · 点击载入正文"
+                          : b.arcs.length
+                            ? `共 ${b.arcs.length} 篇`
+                            : "待解析 · 分批生成"}
+                    </span>
+                    <b>{step ? "继续游玩" : "打开故事"}　↗</b>
+                  </div>
+                </button>
+                {manage && (
+                  <span className={"pickBox" + (checked ? " on" : "")} aria-hidden="true">
+                    {checked && <Check size={15} strokeWidth={3.5} />}
                   </span>
-                  <b>{step ? "继续游玩" : "打开故事"}　↗</b>
+                )}
+                <div className="bookTools">
+                  {savedSet.has(b.id) && (
+                    <button
+                      className="iconBtn"
+                      title={`重命名《${b.title}》`}
+                      aria-label={`重命名《${b.title}》`}
+                      onClick={() => onRename(b)}
+                    >
+                      <Pencil size={15} />
+                    </button>
+                  )}
+                  <button
+                    className="iconBtn danger"
+                    title={`删除《${b.title}》`}
+                    aria-label={`删除《${b.title}》`}
+                    onClick={() => {
+                      setPicked((prev) => prev.filter((x) => x !== b.id));
+                      onDelete([b]);
+                    }}
+                  >
+                    <Trash2 size={15} />
+                  </button>
                 </div>
-              </button>
+              </article>
             );
           })}
-          <button className="new" onClick={upload}>
-            <Plus />
-            添加小说
-          </button>
+          {!manage && (
+            <button className="new" onClick={upload}>
+              <Plus />
+              添加小说
+            </button>
+          )}
         </div>
       </section>
     </main>

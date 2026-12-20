@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import Dexie from "dexie";
 import { z } from "zod";
-import { Loader2, X } from "lucide-react";
+import { CheckCircle2, Loader2, Trash2, X } from "lucide-react";
 import { Home } from "./Home";
 import Reader from "./Reader";
 import Studio from "./Studio";
@@ -42,23 +42,26 @@ const backupSchema = z.object({
       memory: str,
       end: z.enum(["dead", "play", "clear"]),
       point: str.optional(),
+      next: z.array(z.string().nullable()).optional(),
+      lane: str.optional(),
+      baked: z.boolean().optional(),
     }),
   ),
+  treeVersion: num.optional(),
 });
 function restore(raw: string): Book {
   const parsed = backupSchema.safeParse(JSON.parse(raw));
   if (!parsed.success) throw Error("备份格式不正确");
   const b = parsed.data,
-    seen = new Set<string>();
+    seen = new Set<string>(b.nodes.map((n) => n.id));
+  if (seen.size !== b.nodes.length) throw Error("节点数据不完整");
   for (const n of b.nodes) {
     if (
       !b.arcs[n.arc] ||
-      seen.has(n.id) ||
       (n.parent && !seen.has(n.parent)) ||
       n.stats.length !== b.rules.length
     )
       throw Error("节点数据不完整");
-    seen.add(n.id);
   }
   if (
     (b.current && !seen.has(b.current)) ||
@@ -120,6 +123,24 @@ function App() {
   const [draft, edit] = useState<Config>(),
     [msg, notify] = useState(""),
     [busy, setBusy] = useState(false);
+  // 书架管理：待确认删除的书、重命名目标、轻提示，以及被移除默认书的本地墓碑。
+  const [confirmDel, setConfirmDel] = useState<Book[] | null>(null);
+  const [renaming, setRenaming] = useState<Book | null>(null);
+  const [nameDraft, setNameDraft] = useState("");
+  const [toast, setToast] = useState("");
+  const [hiddenIds, setHiddenIds] = useState<string[]>(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem("fork-hidden") || "[]");
+      return Array.isArray(raw) ? raw.filter((x) => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(""), 2600);
+    return () => clearTimeout(t);
+  }, [toast]);
   const [prep, setPrep] = useState<{
     id: string;
     done: number;
@@ -150,24 +171,31 @@ function App() {
     (async () => {
       const stored = await table.orderBy("updated").reverse().toArray();
       let next = stored;
-      // 内置书以随版本烘焙的完整结构为准；旧存档里的游玩节点与当前位置保留，
-      // 并补上固定的零 token 开场节点（时间线中可随时跳回）。
+      // 内置书以随版本烘焙的完整预制分支树为准：同 id 的烘焙节点按新版本覆盖
+      // （拿到最新的 next 路由与文案），玩家生成的 AI/自定义支线节点全部保留。
+      // 树版本升级或当前节点失效时，把入口重置到烘焙根节点，保证可即时开玩。
       for (const bk of builtinBooks) {
         const ex = stored.find((b) => b.id === bk.id);
         if (!ex) continue;
-        const hasSeed = ex.nodes.some((n) => n.id === bk.current);
-        // 旧试玩节点的属性条数若与烘焙数值不一致，保留节点但把入口切回零 token 开场。
-        const currentNode = ex.nodes.find((n) => n.id === ex.current);
-        const currentOk =
-          !!currentNode && currentNode.stats.length === bk.rules.length;
+        const oldVersion = ex.treeVersion ?? 0;
+        const bakedIds = new Set(bk.nodes.map((n) => n.id));
+        const mergedNodes = [
+          ...bk.nodes,
+          ...ex.nodes.filter((n) => !bakedIds.has(n.id)),
+        ];
+        const currentExists = mergedNodes.some((n) => n.id === ex.current);
         const upgraded: Book = {
           ...ex,
           arcs: bk.arcs,
           roles: bk.roles,
           rules: bk.rules,
           prepared: ex.chapters.length || bk.prepared,
-          nodes: hasSeed ? ex.nodes : [...bk.nodes, ...ex.nodes],
-          current: currentOk ? currentNode!.id : bk.current,
+          nodes: mergedNodes,
+          treeVersion: bk.treeVersion,
+          current:
+            oldVersion < (bk.treeVersion ?? 1) || !currentExists
+              ? bk.current
+              : ex.current,
         };
         await table.put(upgraded);
         next = next.map((b) => (b.id === bk.id ? upgraded : b));
@@ -207,6 +235,47 @@ function App() {
   };
 
   const settings = () => edit({ ...config });
+
+  /** 确认弹窗中执行删除：清掉 IndexedDB 记录，并对静态默认书写墓碑防止复活。 */
+  async function deleteBooks(list: Book[]) {
+    if (!list.length) return;
+    const ids = list.map((b) => b.id);
+    await table.bulkDelete(ids);
+    setBooks((prev) => prev.filter((b) => !ids.includes(b.id)));
+    const staticIds = list
+      .filter(
+        (b) =>
+          demos.some((d) => d.id === b.id) ||
+          builtinBooks.some((d) => d.id === b.id),
+      )
+      .map((b) => b.id);
+    if (staticIds.length) {
+      const next = [...new Set([...hiddenIds, ...staticIds])];
+      setHiddenIds(next);
+      localStorage.setItem("fork-hidden", JSON.stringify(next));
+    }
+    setConfirmDel(null);
+    setToast(`已删除 ${list.length} 本书及其本机游玩记录`);
+  }
+
+  function restoreDefaults() {
+    setHiddenIds([]);
+    localStorage.removeItem("fork-hidden");
+    setToast("已恢复全部默认书籍");
+  }
+
+  function openRename(b: Book) {
+    setRenaming(b);
+    setNameDraft(b.title);
+  }
+
+  async function submitRename() {
+    const title = nameDraft.trim();
+    if (!renaming || !title) return;
+    await save({ ...renaming, title });
+    setRenaming(null);
+    setToast("书名已更新");
+  }
 
   async function open(b: Book) {
     select(b);
@@ -293,12 +362,20 @@ function App() {
     ...books.filter((b) => !demos.some((d) => d.id === b.id)),
     ...demos.map((d) => {
       const saved = books.find((b) => b.id === d.id);
+      // 标题允许玩家重命名；节点与进度以本地存档为准，其余静态字段跟随剧本。
       return saved
-        ? { ...d, nodes: saved.nodes, current: saved.current }
+        ? {
+            ...d,
+            title: saved.title || d.title,
+            nodes: saved.nodes,
+            current: saved.current,
+          }
         : d;
     }),
     ...builtinBooks.filter((d) => !books.some((b) => b.id === d.id)),
   ];
+  // 用户在书架管理中移除的默认书通过 localStorage 墓碑隐藏，直到显式恢复。
+  const visibleShelf = shelfBooks.filter((b) => !hiddenIds.includes(b.id));
 
   return (
     <>
@@ -314,12 +391,17 @@ function App() {
         />
       ) : (
         <Home
-          books={shelfBooks}
+          books={visibleShelf}
           open={open}
           settings={settings}
           upload={upload}
           write={() => setStudio("new")}
           restore={() => json.current?.click()}
+          savedIds={books.map((b) => b.id)}
+          hiddenCount={hiddenIds.length}
+          onDelete={(list) => list.length && setConfirmDel(list)}
+          onRename={openRename}
+          onRestoreDefaults={restoreDefaults}
         />
       )}
       {prep && !book && (
@@ -466,6 +548,87 @@ function App() {
         <Dialog title="提示" close={() => notify("")}>
           <p>{msg}</p>
         </Dialog>
+      )}
+      {confirmDel && (
+        <Dialog title="删除书架书籍" close={() => setConfirmDel(null)}>
+          <div className="stack">
+            <p>
+              即将从书架删除 <b>{confirmDel.length}</b> 本书：
+            </p>
+            <ul className="delList">
+              {confirmDel.map((b) => {
+                const isDefault =
+                  demos.some((d) => d.id === b.id) ||
+                  builtinBooks.some((d) => d.id === b.id);
+                return (
+                  <li key={b.id}>
+                    <b>《{b.title}》</b>
+                    <small>
+                      {isDefault
+                        ? "默认书籍：清除本机进度，之后可在「管理书架」中恢复"
+                        : "清除正文、篇章、时间线与全部游玩记录"}
+                    </small>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="muted">
+              此操作会删除本机浏览器中的存档，无法撤销；此前用「导出这本书」保存的
+              JSON 备份文件不受影响。
+            </p>
+            <div className="row">
+              <button
+                className="red danger"
+                onClick={() => void deleteBooks(confirmDel)}
+              >
+                <Trash2 size={16} />
+                确认删除
+              </button>
+              <button className="light" onClick={() => setConfirmDel(null)}>
+                取消
+              </button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+      {renaming && (
+        <Dialog title="重命名书籍" close={() => setRenaming(null)}>
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submitRename();
+            }}
+          >
+            <label>
+              书名
+              <input
+                value={nameDraft}
+                maxLength={40}
+                autoFocus
+                onChange={(e) => setNameDraft(e.target.value)}
+              />
+            </label>
+            <div className="row">
+              <button className="red" type="submit" disabled={!nameDraft.trim()}>
+                保存
+              </button>
+              <button
+                type="button"
+                className="light"
+                onClick={() => setRenaming(null)}
+              >
+                取消
+              </button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+      {toast && (
+        <div className="toast ok">
+          <CheckCircle2 size={16} />
+          {toast}
+        </div>
       )}
     </>
   );

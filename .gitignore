@@ -11,4 +11,5 @@ dist/
 Thumbs.db
 public/novel-tianming.txt
 scripts/.tianming-checkpoint.json
+scripts/.brief/
 .trae-html-share-packages/

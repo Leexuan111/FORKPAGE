@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build"
+    "build": "tsc --noEmit && vite build",
+    "check:tree": "esbuild scripts/check-tree.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/check-tree.mjs && node node_modules/.cache/check-tree.mjs",
+    "check:demos": "esbuild scripts/check-demos.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/check-demos.mjs && node node_modules/.cache/check-demos.mjs"
   },
   "dependencies": {
     "react": "^19.1.0",

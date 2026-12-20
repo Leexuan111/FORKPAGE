@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { turn } from "./ai";
 import { demoTurn } from "./demo";
+import { CANON_LANE } from "./tianming/canon";
 import type { Book, Config, Run, Save, Step } from "./types";
 
 type Props = {
@@ -121,7 +122,12 @@ export default function Reader({
     });
   }
 
-  async function advance(action: string, parent?: Step) {
+  /**
+   * 走模型生成后果。custom=true 表示这是玩家在输入框自拟的行动：
+   * 从预制主线发起时为它单开一条独立支线（lane 取新节点 id）；
+   * 支线内的后续行动（无论自由输入还是 AI 选项）都继承同一条 lane。
+   */
+  async function advance(action: string, parent?: Step, custom = false) {
     if (!demo && !config.key) return settings();
     if (!demo && !b.roles.length) return;
     const arc = parent ? parent.arc + Number(parent.end === "clear") : 0;
@@ -134,13 +140,26 @@ export default function Reader({
           ? demoTurn(b, parent, action)
           : await turn(config, b, player, arc, parent, action, signal);
         if (signal.aborted) return;
+        const id = crypto.randomUUID();
+        let lane: string | undefined;
+        if (parent?.lane) {
+          if (parent.lane === CANON_LANE) {
+            // 主线节点：自拟行动开新支线；预制选项缺路由时的兜底生成仍留在主线。
+            lane = custom ? id : CANON_LANE;
+          } else {
+            // 自定义支线内部：AI 选项与继续自拟行动都延续同一 lane。
+            lane = parent.lane;
+          }
+        }
         const node: Step = {
           ...result,
           role: player,
           arc: demo ? (result.arc ?? 0) : arc,
-          id: crypto.randomUUID(),
+          id,
           parent: parent?.id,
           action,
+          lane,
+          baked: false,
         };
         await save({ ...b, nodes: [...b.nodes, node], current: node.id });
         setInput("");
@@ -150,6 +169,32 @@ export default function Reader({
     } finally {
       setPending(false);
     }
+  }
+
+  /** 点击系统选项：预制分支命中 next 时零请求即时跳转；否则回退到模型生成。 */
+  function chooseOption(option: string, index: number, parent: Step) {
+    const targetId = parent.next?.[index];
+    const target = targetId
+      ? b.nodes.find((n) => n.id === targetId)
+      : undefined;
+    if (target) {
+      jump(target);
+      return;
+    }
+    void advance(option, parent);
+  }
+
+  /** 通关/跨篇按钮：预制 clear 节点直接进入下一篇 root，不调用模型。 */
+  function continueFromClear(parent: Step) {
+    const targetId = parent.next?.[0];
+    const target = targetId
+      ? b.nodes.find((n) => n.id === targetId)
+      : undefined;
+    if (target) {
+      jump(target);
+      return;
+    }
+    void advance("继承结局，进入下一篇", parent);
   }
 
   function backup() {
@@ -167,6 +212,51 @@ export default function Reader({
     node = b.nodes.find((n) => n.id === node?.parent);
     if (node) trail.unshift(node);
   }
+
+  // 烘焙书的预制入口（无 parent 的 baked 根节点），供“回到主线起点”使用。
+  const bakedEntry = b.nodes.find((n) => n.baked && !n.parent);
+
+  // 时间线分组：预制主线按篇分组；每条自定义行动 lane 独立成组；
+  // 无 lane 的旧游玩节点（早期 AI 试玩/体验书之外的遗留）归入旧记录。
+  const laneGroups = (() => {
+    if (!b.nodes.some((n) => n.lane || n.baked)) return null;
+    const canon = b.nodes.filter((n) => n.lane === CANON_LANE);
+    const laneOrder: string[] = [];
+    for (const n of b.nodes) {
+      if (n.lane && n.lane !== CANON_LANE && !laneOrder.includes(n.lane)) {
+        laneOrder.push(n.lane);
+      }
+    }
+    const custom = laneOrder.map((lane) => ({
+      lane,
+      nodes: b.nodes.filter((n) => n.lane === lane),
+    }));
+    const legacy = b.nodes.filter((n) => !n.lane && !n.baked);
+    return { canon, custom, legacy };
+  })();
+
+  const renderTimelineNode = (node: Step) => (
+    <button
+      key={node.id}
+      className={node.id === p?.id ? "on" : ""}
+      onClick={() => jump(node)}
+    >
+      <span className="tn">
+        #{index.get(node.id)}
+        {node.parent ? ` ← #${index.get(node.parent)}` : ""}
+      </span>
+      <span>{node.action}</span>
+      <small>
+        第 {node.arc + 1} 篇 · {node.role}
+        {node.lane && node.lane !== CANON_LANE ? " · 自定义支线" : ""}
+        {node.end === "dead"
+          ? " · 死亡"
+          : node.end === "clear"
+            ? " · 结局"
+            : ""}
+      </small>
+    </button>
+  );
 
   return (
     <div className="reader">
@@ -274,6 +364,11 @@ export default function Reader({
                 <div className="sceneWrap" key={p.id}>
                   <div className="sceneMeta">
                     <span className="pill">{currentArc?.title}</span>
+                    {p.lane === CANON_LANE ? (
+                      <span className="laneTag canon">预制主线</span>
+                    ) : p.lane ? (
+                      <span className="laneTag custom">自定义支线</span>
+                    ) : null}
                     <span>{p.role}</span>
                     <span className="muted">节点 #{index.get(p.id)}</span>
                     <span className="saved">已自动保存</span>
@@ -295,7 +390,7 @@ export default function Reader({
                             className="option"
                             key={i}
                             style={{ animationDelay: `${i * 70}ms` }}
-                            onClick={() => advance(option, p)}
+                            onClick={() => chooseOption(option, i, p)}
                           >
                             <span className="no">
                               {String(i + 1).padStart(2, "0")}
@@ -304,12 +399,18 @@ export default function Reader({
                           </button>
                         ))}
                       </div>
+                      {p.baked && p.next?.length ? (
+                        <small className="instantHint">
+                          预制分支 · 点选项即时推进、不调用模型；在下方自拟行动会另开一条不与主线重合的支线
+                        </small>
+                      ) : null}
                       {!demo && (
                         <form
                           className="freeAction"
                           onSubmit={(e) => {
                             e.preventDefault();
-                            if (input.trim()) advance(input.trim(), p);
+                            if (input.trim())
+                              void advance(input.trim(), p, true);
                           }}
                         >
                           <input
@@ -352,12 +453,12 @@ export default function Reader({
                         <h2>本篇结局</h2>
                         <p>这一篇已经落定，它的结果会成为下一篇的起点。</p>
                       </div>
-                      {nextArc ? (
+                      {nextArc || p.next?.[0] ? (
                         <button
                           className="red"
-                          onClick={() => advance("继承结局，进入下一篇", p)}
+                          onClick={() => continueFromClear(p)}
                         >
-                          继承结局，进入「{nextArc.title}」
+                          继承结局，进入「{nextArc?.title ?? "下一段旅程"}」
                         </button>
                       ) : remain > 0 ? (
                         <button className="light" onClick={startPrep}>
@@ -484,10 +585,18 @@ export default function Reader({
                     <div className="row">
                       <button
                         className="red"
-                        onClick={() => advance("进入故事")}
+                        onClick={() =>
+                          bakedEntry
+                            ? jump(bakedEntry)
+                            : advance("进入故事")
+                        }
                         disabled={pending}
                       >
-                        {p ? "开始一条新路线" : "开始游玩"}
+                        {bakedEntry
+                          ? "回到预制主线起点"
+                          : p
+                            ? "开始一条新路线"
+                            : "开始游玩"}
                       </button>
                       <button className="light" onClick={settings}>
                         模型 · {config.model || "未配置"}
@@ -548,29 +657,72 @@ export default function Reader({
               <p className="muted">
                 点击任意节点回到当时的现场。从旧节点重新行动会保留两条路线。
               </p>
-              {b.nodes.length ? (
+              {laneGroups ? (
+                <div className="laneGroups">
+                  <section className="laneSection">
+                    <h4 className="laneHead canon">
+                      预制主线
+                      <small>构建时写好的分支树 · 选项即时推进</small>
+                    </h4>
+                    {b.arcs.map((arc, ai) => {
+                      const nodes = laneGroups.canon.filter(
+                        (n) => n.arc === ai,
+                      );
+                      if (!nodes.length) return null;
+                      const deadCount = nodes.filter(
+                        (n) => n.end === "dead",
+                      ).length;
+                      return (
+                        <div className="laneArc" key={ai}>
+                          <h5>
+                            第 {ai + 1} 篇 · {arc.title}
+                            <small>
+                              {nodes.length} 个节点
+                              {deadCount ? ` · ${deadCount} 个死亡分支` : ""}
+                            </small>
+                          </h5>
+                          <div className="timeline">
+                            {nodes.map(renderTimelineNode)}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </section>
+
+                  {laneGroups.custom.map((g) => {
+                    const root = g.nodes[0];
+                    return (
+                      <section className="laneSection" key={g.lane}>
+                        <h4 className="laneHead custom">
+                          自定义支线
+                          <small>
+                            始于：{root.action.slice(0, 18)}
+                            {root.action.length > 18 ? "…" : ""} ·{" "}
+                            {g.nodes.length} 个节点 · AI 生成
+                          </small>
+                        </h4>
+                        <div className="timeline">
+                          {g.nodes.map(renderTimelineNode)}
+                        </div>
+                      </section>
+                    );
+                  })}
+
+                  {laneGroups.legacy.length > 0 && (
+                    <section className="laneSection">
+                      <h4 className="laneHead legacy">
+                        旧游玩记录
+                        <small>升级前由 AI 生成的节点，仍可跳转</small>
+                      </h4>
+                      <div className="timeline">
+                        {laneGroups.legacy.map(renderTimelineNode)}
+                      </div>
+                    </section>
+                  )}
+                </div>
+              ) : b.nodes.length ? (
                 <div className="timeline">
-                  {b.nodes.map((node, i) => (
-                    <button
-                      key={node.id}
-                      className={node.id === p?.id ? "on" : ""}
-                      onClick={() => jump(node)}
-                    >
-                      <span className="tn">
-                        #{index.get(node.id)}
-                        {node.parent ? ` ← #${index.get(node.parent)}` : ""}
-                      </span>
-                      <span>{node.action}</span>
-                      <small>
-                        第 {node.arc + 1} 篇 · {node.role}
-                        {node.end === "dead"
-                          ? " · 死亡"
-                          : node.end === "clear"
-                            ? " · 结局"
-                            : ""}
-                      </small>
-                    </button>
-                  ))}
+                  {b.nodes.map(renderTimelineNode)}
                 </div>
               ) : (
                 <p className="muted">还没有任何行动记录。</p>
