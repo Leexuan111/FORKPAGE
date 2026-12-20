@@ -1,133 +1,158 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 540" fill="none">
-  <defs>
-    <pattern id="cGrid" width="26" height="26" patternUnits="userSpaceOnUse">
-      <circle cx="3" cy="3" r="2.2" fill="#1b1714" opacity=".16"/>
-    </pattern>
-    <path id="cSpark" d="M0-20 4.5-4.5 20 0 4.5 4.5 0 20 -4.5 4.5 -20 0 -4.5 -4.5Z"/>
-  </defs>
-
-  <!-- 底部点阵 -->
-  <rect x="56" y="330" width="648" height="182" rx="18" fill="url(#cGrid)"/>
-
-  <!-- 四周点缀 -->
-  <use href="#cSpark" transform="translate(108 118) scale(.85)" fill="#0e7c86"/>
-  <use href="#cSpark" transform="translate(672 66) scale(.9)" fill="#1b1714"/>
-  <path d="M86 392h20M96 382v20" stroke="#1b1714" stroke-width="5" stroke-linecap="round"/>
-  <circle cx="700" cy="392" r="7" fill="#e9b44c" stroke="#1b1714" stroke-width="4"/>
-
-  <!-- 左侧悬浮节点 -->
-  <path d="M154 292 L186 262" stroke="#1b1714" stroke-width="5" stroke-dasharray="8 9" stroke-linecap="round" opacity=".6"/>
-  <circle cx="128" cy="300" r="27" fill="#fff8e7" stroke="#1b1714" stroke-width="7"/>
-  <path d="M116 300h24M116 292h18M116 308h14" stroke="#1b1714" stroke-width="4.5" stroke-linecap="round" opacity=".6"/>
-
-  <!-- 右上悬浮方块 -->
-  <path d="M570 168 L602 156" stroke="#1b1714" stroke-width="5" stroke-dasharray="8 9" stroke-linecap="round" opacity=".6"/>
-  <rect x="604" y="124" width="58" height="58" rx="15" fill="#e9b44c" stroke="#1b1714" stroke-width="7"/>
-  <use href="#cSpark" transform="translate(633 153) scale(.62)" fill="#1b1714"/>
-
-  <!-- 右下悬浮胶囊 -->
-  <path d="M568 292 L606 306" stroke="#1b1714" stroke-width="5" stroke-dasharray="8 9" stroke-linecap="round" opacity=".6"/>
-  <rect x="606" y="282" width="100" height="58" rx="17" fill="#0e7c86" stroke="#1b1714" stroke-width="7"/>
-  <path d="M626 302h44M626 319h30" stroke="#fff8e7" stroke-width="5" stroke-linecap="round" opacity=".85"/>
-
-  <!-- 左侧分叉选择徽章 -->
-  <path d="M88 240 L110 274" stroke="#1b1714" stroke-width="5" stroke-dasharray="8 9" stroke-linecap="round" opacity=".6"/>
-  <circle cx="74" cy="214" r="27" fill="#fffdf7" stroke="#1b1714" stroke-width="7"/>
-  <path d="M74 228 L74 211 M74 211 L61 199 M74 211 L88 199" stroke="#1b1714" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="60" cy="197" r="5" fill="#0e7c86" stroke="#1b1714" stroke-width="3"/>
-  <circle cx="90" cy="197" r="5" fill="#e9b44c" stroke="#1b1714" stroke-width="3"/>
-  <use href="#cSpark" transform="translate(52 176) scale(.4)" fill="#e9b44c"/>
-
-  <!-- 右侧命运骰子 -->
-  <path d="M568 224 L632 230" stroke="#1b1714" stroke-width="5" stroke-dasharray="8 9" stroke-linecap="round" opacity=".6"/>
-  <g transform="rotate(10 660 232)">
-    <rect x="636" y="208" width="48" height="48" rx="12" fill="#fffdf7" stroke="#1b1714" stroke-width="6.5"/>
-    <circle cx="650" cy="222" r="4.2" fill="#1b1714"/>
-    <circle cx="670" cy="222" r="4.2" fill="#0e7c86"/>
-    <circle cx="660" cy="232" r="4.2" fill="#1b1714"/>
-    <circle cx="650" cy="242" r="4.2" fill="#e9b44c"/>
-    <circle cx="670" cy="242" r="4.2" fill="#1b1714"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 540" fill="#111010">
+<defs>
+ <pattern id="tone" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0-1.6A1.6 1.6 0 1 1 0 1.6M7-1.6A1.6 1.6 0 1 0 7 1.6M0 5.4A1.6 1.6 0 1 1 0 8.6M7 5.4A1.6 1.6 0 1 0 7 8.6"/><circle cx="3.5" cy="3.5" r="1.6"/></pattern>
+ <pattern id="fine" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><circle cx="2" cy="2" r=".86"/></pattern>
+ <pattern id="cut" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(34)"><path d="M1 0V4" stroke="#111010" stroke-width="1.5"/></pattern>
+ <pattern id="light" width="15" height="22" patternUnits="userSpaceOnUse"><path fill="#fff4da" d="M1 1h3v5H1zM8 1h2v5H8zM8 12h3v5H8z"/></pattern>
+ <path id="spark" d="M0-43 4-8 20-20 8-4 39 0 7 4 17 17 4 7 0 43-4 7-19 19-8 4-39 0-8-4-18-18-4-8Z"/>
+ <g id="leaf" stroke="#111010" stroke-linejoin="round">
+  <path d="M0 0Q27 11 59-5Q53 17 69 37Q43 52 16 48Q0 26 0 0Z" stroke-width="4" fill="#fff3d8"/>
+  <path d="M2 4Q12 28 42 44L17 48Q4 31 2 4Z" fill="url(#tone)" stroke="none"/>
+  <path d="M10 10Q29 15 50 6M12 15Q33 19 49 11M15 20Q36 23 51 16M18 25Q33 28 46 23M21 30Q36 34 54 26M25 35Q39 37 47 34" stroke-width="1.7" fill="none"/>
+  <path d="M58-4 49 3 56 4Z"/>
+ </g>
+ <g id="lines" fill="none" stroke="#111010" stroke-width="2.3">
+  <path d="M14 0Q43-4 76 0M81 .5Q137 4 191 35M0 6Q92-8 191 41M0 12Q47 5 112 18M117 19Q151 27 181 42M0 18Q95 4 191 53M0 24Q37 18 68 22M73 22Q136 27 191 59M0 30Q64 20 137 42M0 36Q66 26 126 45M131 46Q158 54 191 71M0 42Q92 28 191 77M0 48Q40 42 92 50M97 51Q136 55 191 83M0 54Q69 43 157 74M0 60Q42 54 61 57M66 57Q129 61 191 95M0 66Q92 52 191 101M0 72Q63 62 135 84"/>
+ </g>
+ <g id="block">
+  <path d="M0 138V26H5V17H11V0H13V17H27V22H34V138Z"/>
+  <path fill="url(#light)" d="M3 30H26V125H3Z"/><path fill="#0e7c86" d="M29 27H31V84H29Z"/>
+ </g>
+</defs>
+<!-- Ink spray and radial cuts -->
+<path fill="url(#tone)" d="M50 348 188 246 112 145 232 198 177 56 334 179 540 107 641 54 581 169 720 136 633 258 739 301 605 404 395 500 223 470Z"/>
+<path d="M313 269 14 221 159 233 64 201 232 236 18 124 195 197 139 142ZM281 197 91 41 223 143 190 95ZM299 162 211 12 260 79 243 38ZM499 149 604 12 541 111 653 33ZM519 197 727 72 639 139 750 100ZM584 249 742 214 659 245 736 243 618 269ZM636 349 743 368 680 370 720 396 584 371ZM196 391 9 438 81 401 17 401ZM231 425 90 499 173 441ZM487 438 656 478 546 434 717 455 595 412Z"/>
+<path fill="#fff4da" d="M259 233 14 169 203 227 114 219ZM244 177 61 59 240 186ZM279 157 171 16 235 110 157 39ZM488 149 558 13 529 86 594 20ZM550 188 717 32 608 149 743 74ZM561 212 743 155 636 197 702 186ZM577 252 753 269 675 270 730 294ZM174 299 8 271 116 299 26 307ZM145 413 19 466 87 428ZM524 428 687 493 605 448 733 484Z"/>
+<path d="M44 348 203 277M29 360 179 295M121 20 261 160M149 30 250 141M272 22 297 86M550 135 663 21M605 153 748 60M588 224 734 183M650 285 750 318M510 458 608 517M249 454 173 511" fill="none" stroke="#111010" stroke-width="2"/>
+<use href="#spark" transform="translate(111 257) rotate(13) scale(.82)"/>
+<use href="#spark" transform="translate(658 120) rotate(12) scale(1.18)"/>
+<use href="#spark" transform="translate(658 120) rotate(12) scale(.55)" fill="#fff4da"/>
+<use href="#spark" transform="translate(202 67) scale(.51)" fill="#fff4da"/>
+<use href="#spark" transform="translate(702 413) scale(.55)"/>
+<!-- Moon -->
+<circle cx="395" cy="180" r="161"/>
+<circle cx="391" cy="176" r="158" fill="#fff9e9"/>
+<path d="M239 152A155 155 0 0 1 433 27Q310 18 265 132L318 125 261 145 257 159ZM450 36Q530 70 541 175L500 174 517 164 492 163 529 155Q516 76 450 36Z" fill="url(#fine)"/>
+<path d="M226 140Q252 25 377 14Q265 29 226 140ZM455 19Q533 46 551 131Q527 49 455 19Z"/>
+<path d="M147 121 315 126 234 129 281 134 199 133ZM450 98 625 75 541 93 584 92 491 105 518 97ZM285 86 347 91 257 92Z" fill="#0e7c86"/>
+<path d="M305 94Q320 91 329 98Q332 90 352 85Q334 94 330 105Q321 97 305 94ZM435 68Q444 63 453 67Q460 57 473 58Q460 62 454 73Q445 67 435 68ZM462 123Q470 120 478 126L492 118 478 132ZM349 71 359 73 369 66 359 77Z"/>
+<!-- Skyline -->
+<path fill="url(#fine)" d="M220 257V163H274V140H300V166H317V136H332V175H349V192H364V257ZM419 252V186H446V154H455V135H469V179H493V122H514V141H541V244Z"/>
+<path d="M137 315 144 232 164 235 164 212 191 217 191 166 208 169 208 146 227 151 227 192 255 192 255 173 294 173 294 205 320 205 320 182 339 182 339 215 351 215 351 249 425 248 425 212 445 212 445 173 465 173 465 188 500 188 500 140 529 140 529 167 560 167 560 135 591 126 591 184 615 177 615 201 638 204 647 278Z"/>
+<use href="#block" transform="translate(230 107) skewY(9)"/>
+<use href="#block" transform="translate(293 137) scale(.74 .86)"/>
+<use href="#block" transform="translate(467 111) scale(.82 .95)"/>
+<use href="#block" transform="translate(528 78) skewY(-12) scale(1 1.19)"/>
+<path fill="url(#light)" d="M197 174H213V250H197ZM269 182H288V236H269ZM325 190H335V240H325ZM451 182H460V237H451ZM508 149H523V229H508ZM567 145H584V205H567ZM169 221H184V275H169Z"/>
+<path fill="#0e7c86" d="M154 239 160 240V287H154ZM218 157 224 159V232H218ZM275 203H284V208H275ZM574 153H580V158H574ZM593 194 608 190V197L593 201ZM445 190H448V222H445Z"/>
+<path d="M255 213 276 145 280 119 282 80 285 120 289 144 310 218 300 215 283 159 265 217ZM273 122H291V129H273ZM267 151H298V157H267ZM277 108H287V112H277Z"/>
+<path fill="none" stroke="#111010" stroke-width="2" d="M187 166Q234 202 282 139Q320 196 354 189M174 169Q213 225 281 142M434 169Q485 205 546 112M546 111Q587 156 624 135M546 114Q587 168 626 139"/>
+<!-- Cover, spine and page edges -->
+<path d="M26 409 187 274 393 277 595 206 735 356 720 381Q523 397 387 505L379 515 338 519 323 508Q203 442 54 437L80 428Z"/>
+<path fill="#0a5d65" d="M41 409Q231 426 339 495L375 497Q534 382 721 356L715 369Q526 397 375 508L343 510Q231 440 41 409Z"/>
+<path d="M52 388 63 405Q246 430 344 495L372 498Q521 383 711 354L715 331 580 215 390 281 201 251Z" fill="#fff1d3" stroke="#111010" stroke-width="6"/>
+<path fill="url(#cut)" d="M56 390Q242 401 357 474Q525 352 711 332L707 353Q507 394 373 496L344 492Q213 418 65 405Z"/>
+<path d="M55 395Q217 407 341 484Q217 412 55 395ZM79 404Q200 418 292 463Q194 422 79 404ZM376 484Q518 377 710 342Q515 383 376 484ZM442 446Q589 363 697 351Q580 372 442 446Z"/>
+<!-- Open leaves -->
+<path fill="#fff2d6" stroke="#111010" stroke-width="5" d="M40 386 189 251Q319 237 391 287Q459 220 594 198L721 332Q542 352 357 481Q229 395 40 386Z"/>
+<path fill="#fff6df" stroke="#111010" stroke-width="5" d="M54 374Q151 310 192 237Q307 218 391 277Q470 205 588 185Q626 251 702 317Q506 334 357 476Q235 381 54 374Z"/>
+<path fill="url(#tone)" d="M54 374 192 237 235 235 101 372 258 409ZM391 277 490 231 425 356 598 325Q450 380 357 476L313 377Z"/>
+<path d="M49 381Q233 392 346 470Q234 388 49 381ZM391 274Q346 378 357 476Q368 388 391 274ZM373 466Q501 348 712 322Q523 354 373 466Z"/>
+<use href="#lines" transform="matrix(1.1 .08 -.75 .82 166 289)"/>
+<use href="#lines" transform="matrix(1.21 .1 -.67 .8 116 351) scale(1 .34)"/>
+<use href="#lines" transform="matrix(-1.12 .29 .72 .86 590 231)"/>
+<use href="#lines" transform="matrix(-1.27 .32 .65 .8 642 295) scale(1 .4)"/>
+<path d="M108 364Q229 370 321 428M431 394Q524 321 663 308" stroke="#111010" stroke-width="2" fill="none"/>
+<!-- The fork -->
+<path fill="#fff6df" d="M205 234 302 218 350 231 350 218 426 204 456 215 520 188 562 197 437 307 361 442 333 353 327 301Z"/>
+<path d="M227 236 293 222 332 230 298 232Q375 246 385 287Q421 226 479 212L452 211 537 191 501 225 499 216Q418 253 412 321L360 461Q383 344 353 297Q333 254 279 241L287 253Z"/>
+<path fill="#fff4d9" d="M279 232 318 242 315 243ZM325 246 346 257 342 258ZM352 264 368 280 363 279ZM500 206 472 218 470 217ZM460 222 438 238 435 237ZM428 244 407 270 409 263ZM387 341 380 368 375 371 381 341ZM377 387 363 437 371 390Z"/>
+<path d="M213 254 300 266 238 254 321 265 267 244ZM452 259 546 220 492 248 584 218 503 255ZM305 311 354 332 332 315 369 332 433 317 403 333 470 326 395 343 351 347 361 341 293 335 337 332Z"/>
+<path fill="url(#fine)" d="M217 244 323 260 362 332 302 292ZM414 329 440 256 564 217 489 264ZM347 347 376 350 354 449Z"/>
+<!-- Windblown coat -->
+<path stroke="#fff6df" stroke-width="7" stroke-linejoin="round" paint-order="stroke" d="M373 167 369 155 365 160 366 147 359 150 366 139 361 140 371 128 366 127 383 120 380 116 394 119 407 115 403 122 418 124 410 128 422 138 416 137 421 151 415 148 413 159 408 157 405 167 415 164 412 178 430 188 435 211 431 222 437 250 431 261 423 255 419 241 411 232Q414 257 434 286L408 277 404 312 412 326 409 332 390 331 386 283 369 313 367 332 346 336 345 330 355 319 367 275Q336 297 295 277Q324 280 340 253L325 259 348 232 344 220 349 192 370 179 364 166Z"/>
+<path d="M348 196Q328 238 293 246L311 247 295 255Q338 251 357 220ZM409 181 439 190 436 198 424 194ZM371 134 353 136 374 141ZM387 123 372 108 381 122Z"/>
+<path fill="#fff4da" d="M369 143 377 131 397 125 381 132 376 141 376 136ZM366 180 384 190 406 180 387 194ZM353 196 350 218 359 202 351 231 346 216ZM360 236Q348 268 323 276Q345 274 360 256L353 271 366 243 362 246 369 220ZM387 199 385 231 390 224ZM401 219 406 247 425 278 411 267 396 235 403 240ZM428 193 431 208 426 219 432 245 423 218ZM378 273 370 300 372 285ZM396 285 399 318 405 324 400 311ZM359 318 364 325 351 330 361 325Z"/>
+<path fill="url(#light)" d="M410 193 421 190 420 196 411 197Z"/>
+<path fill="#0e7c86" stroke="#111010" stroke-width="2.5" d="M366 163Q390 178 413 161L409 176Q387 188 369 176Q335 167 311 188Q283 206 247 182L272 187 263 176Q289 186 312 174Q340 156 366 163Z"/>
+<path fill="#0e7c86" d="M374 174Q353 170 335 192T276 209L302 204 293 202Q322 207 339 180L358 168Z"/>
+<path d="M370 169 396 176 378 174 391 179 368 174ZM344 168 312 181 326 173Z"/>
+<!-- Ribbon -->
+<path d="M211 401Q247 409 265 420Q226 435 220 471Q213 505 169 529L173 498 131 502Q183 480 184 447Q186 417 211 401Z" stroke="#111010" stroke-width="5" fill="#0e7c86"/>
+<path d="M254 420Q213 429 207 468L210 446Q222 425 240 420L206 405ZM183 457Q188 478 150 496L178 489 173 520 186 484 175 489Z"/>
+<!-- Loose paper -->
+<use href="#leaf" transform="translate(53 84) rotate(-21) scale(1.32)"/>
+<use href="#leaf" transform="translate(181 151) rotate(27) scale(.58)"/>
+<use href="#leaf" transform="translate(299 40) rotate(-24) scale(.59)"/>
+<use href="#leaf" transform="translate(583 29) rotate(21) scale(.8)"/>
+<use href="#leaf" transform="translate(647 208) rotate(-33) scale(1.15)"/>
+<use href="#leaf" transform="translate(21 309) rotate(15) scale(.79)"/>
+<use href="#leaf" transform="translate(577 389) rotate(21) scale(1.41)"/>
+<path fill="#fff4d9" stroke="#111010" stroke-width="3" d="M111 467 143 449 131 469 98 484ZM691 49 711 16 724 23 701 50ZM474 483 518 458 506 484 463 504ZM698 276 720 264 711 285 696 294Z"/>
+<path d="M17 111 39 102 26 122ZM128 148 145 144 137 161ZM218 27 228 19 232 35ZM500 36 515 18 512 40ZM677 234 685 228 689 240ZM727 185 741 181 735 198ZM284 487 307 494 281 505ZM537 471 553 468 563 490ZM58 452 78 448 71 458Z"/>
+<use href="#spark" transform="translate(136 402) rotate(-12) scale(.81)" fill="#fff6df" stroke="#111010" stroke-width="3"/>
+<use href="#spark" transform="translate(591 290) rotate(9) scale(1.05)"/>
+<use href="#spark" transform="translate(591 290) rotate(9) scale(.48)" fill="#fff6df"/>
+<!-- 融合层：分支图谱从书页岔路生长，节点语言延续「图谱之书」 -->
+<g id="branch-graph" stroke-linecap="round" stroke-linejoin="round">
+  <!-- 节点硬投影 -->
+  <g fill="#111010" opacity=".28">
+    <circle cx="285" cy="368" r="19"/>
+    <circle cx="447" cy="364" r="19"/>
+    <circle cx="241" cy="326" r="15"/>
+    <circle cx="495" cy="322" r="15"/>
+    <circle cx="366" cy="415" r="24"/>
   </g>
-
-  <!-- 左上纸飞机 -->
-  <g transform="translate(148 40) rotate(-12) scale(.92)">
-    <path d="M2 17 L36 4 L23 36 L15 23 Z" fill="#fffdf7" stroke="#1b1714" stroke-width="5" stroke-linejoin="round"/>
-    <path d="M15 23 L36 4" stroke="#1b1714" stroke-width="4" stroke-linecap="round"/>
+  <!-- 连线：米色衬底压住细密书页纹理，墨色主线收口 -->
+  <g fill="none" stroke="#fff6df" stroke-width="11">
+    <path d="M349 399 300 373"/>
+    <path d="M377 398 429 370"/>
+    <path d="M272 352 245 331"/>
+    <path d="M453 348 486 327"/>
   </g>
-
-  <!-- 左下漂浮书页 -->
-  <g transform="rotate(-12 108 452)">
-    <rect x="88" y="430" width="40" height="48" rx="6" fill="#fffdf7" stroke="#1b1714" stroke-width="5.5"/>
-    <path d="M97 446h22M97 457h22M97 468h14" stroke="#1b1714" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+  <g fill="none" stroke="#111010" stroke-width="5.5">
+    <path d="M349 399 300 373"/>
+    <path d="M377 398 429 370"/>
+    <path d="M272 352 245 331"/>
+    <path d="M453 348 486 327"/>
   </g>
-  <circle cx="74" cy="340" r="6" fill="#0e7c86" stroke="#1b1714" stroke-width="3.5"/>
-  <use href="#cSpark" transform="translate(668 455) scale(.55)" fill="#0e7c86"/>
-  <circle cx="636" cy="474" r="6" fill="#e9b44c" stroke="#1b1714" stroke-width="3.5"/>
-
-  <!-- 图谱窗口：硬阴影 -->
-  <rect x="198" y="80" width="388" height="268" rx="20" fill="#1b1714"/>
-  <rect x="182" y="64" width="388" height="268" rx="20" fill="#fffdf7" stroke="#1b1714" stroke-width="7"/>
-  <!-- 窗口栏 -->
-  <circle cx="214" cy="97" r="7.5" fill="#0e7c86"/>
-  <circle cx="239" cy="97" r="7.5" fill="#e9b44c"/>
-  <circle cx="264" cy="97" r="7.5" fill="#247c99"/>
-  <rect x="292" y="89" width="122" height="15" rx="7.5" fill="#e8e2d2"/>
-  <path d="M196 122h360" stroke="#1b1714" stroke-width="4" opacity=".18"/>
-
-  <!-- 图谱边 -->
-  <g stroke="#1b1714" stroke-width="6" stroke-linecap="round">
-    <path d="M252 172 L334 162"/>
-    <path d="M386 168 L466 184"/>
-    <path d="M250 190 L264 240"/>
-    <path d="M286 262 L358 266"/>
-    <path d="M412 268 L480 268"/>
-    <path d="M488 206 L496 248"/>
-  </g>
-  <path d="M282 250 C310 258 330 262 352 264" stroke="#1b1714" stroke-width="5" stroke-dasharray="9 10" stroke-linecap="round" fill="none" opacity=".55"/>
-
   <!-- 当前节点呼吸环 -->
-  <circle cx="360" cy="160" r="36" stroke="#0e7c86" stroke-width="4" opacity=".35"/>
-  <circle cx="360" cy="160" r="48" stroke="#0e7c86" stroke-width="3" opacity=".18"/>
-
-  <!-- 图谱节点 -->
-  <circle cx="250" cy="172" r="20" fill="#fff8e7" stroke="#1b1714" stroke-width="6"/>
-  <path d="M242 172h16M242 166h11M242 178h9" stroke="#1b1714" stroke-width="3.6" stroke-linecap="round" opacity=".6"/>
-  <circle cx="360" cy="160" r="26" fill="#0e7c86" stroke="#1b1714" stroke-width="7"/>
-  <use href="#cSpark" transform="translate(360 160) scale(.55)" fill="#fff8e7"/>
-  <circle cx="486" cy="186" r="18" fill="#fff8e7" stroke="#1b1714" stroke-width="6"/>
-  <circle cx="486" cy="186" r="5" fill="#247c99"/>
-  <circle cx="268" cy="262" r="18" fill="#fff8e7" stroke="#1b1714" stroke-width="6"/>
-  <circle cx="268" cy="262" r="5" fill="#e9b44c"/>
-  <circle cx="386" cy="268" r="22" fill="#1b1714" stroke="#1b1714" stroke-width="6"/>
-  <circle cx="380" cy="263" r="4.5" fill="#fff8e7"/>
-  <circle cx="393" cy="272" r="4.5" fill="#0e7c86"/>
-  <circle cx="498" cy="268" r="16" fill="#fff8e7" stroke="#1b1714" stroke-width="6"/>
-  <path d="M492 268l4.5 4.5 8.5-9" stroke="#1b1714" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
-
+  <circle cx="362" cy="410" r="35" fill="none" stroke="#0e7c86" stroke-width="4" opacity=".32"/>
+  <circle cx="362" cy="410" r="47" fill="none" stroke="#0e7c86" stroke-width="3" opacity=".16"/>
+  <!-- 左一：文本节点 -->
+  <circle cx="282" cy="364" r="19" fill="#fffdf7" stroke="#111010" stroke-width="6"/>
+  <path d="M274 364h16M274 358h11M274 370h9" fill="none" stroke="#111010" stroke-width="3.6" opacity=".62"/>
+  <!-- 右一：分叉节点 -->
+  <circle cx="444" cy="360" r="19" fill="#fffdf7" stroke="#111010" stroke-width="6"/>
+  <path d="M444 369v-9M444 360l-9-8M444 360l9-8" fill="none" stroke="#111010" stroke-width="4.2"/>
+  <circle cx="434" cy="351" r="3.4" fill="#0e7c86" stroke="#111010" stroke-width="2.2"/>
+  <circle cx="454" cy="351" r="3.4" fill="#e9b44c" stroke="#111010" stroke-width="2.2"/>
+  <!-- 左二：金色状态点 -->
+  <circle cx="238" cy="322" r="15" fill="#fff8e7" stroke="#111010" stroke-width="5.5"/>
+  <circle cx="238" cy="322" r="5" fill="#e9b44c"/>
+  <!-- 右二：通关对勾 -->
+  <circle cx="492" cy="318" r="15" fill="#fff8e7" stroke="#111010" stroke-width="5.5"/>
+  <path d="M485 318l5 5 9-10" fill="none" stroke="#111010" stroke-width="3.6"/>
+  <!-- 当前节点：红底星芒 -->
+  <circle cx="362" cy="410" r="24" fill="#0e7c86" stroke="#111010" stroke-width="7"/>
+  <path d="M362 398l3.2 8.8L374 410l-8.8 3.2L362 422l-3.2-8.8L350 410l8.8-3.2Z" fill="#fff6df"/>
   <!-- 鼠标指针 -->
-  <path d="M398 182 L398 216 L407 208 L414 222 L422 218 L415 204 L427 204 Z" fill="#fff" stroke="#1b1714" stroke-width="4.5" stroke-linejoin="round"/>
-
-  <!-- 等距书台 -->
-  <ellipse cx="380" cy="498" rx="252" ry="16" fill="#1b1714" opacity=".18"/>
-  <path d="M148 426 L380 480 L380 503 L148 449 Z" fill="#e3d6b6" stroke="#1b1714" stroke-width="7" stroke-linejoin="round"/>
-  <path d="M612 426 L380 480 L380 503 L612 449 Z" fill="#d3c29a" stroke="#1b1714" stroke-width="7" stroke-linejoin="round"/>
-  <path d="M380 372 L612 426 L380 480 L148 426 Z" fill="#fff8e7" stroke="#1b1714" stroke-width="7" stroke-linejoin="round"/>
-  <!-- 台面小书 -->
-  <path d="M380 404 Q342 388 300 400 L300 432 Q342 420 380 438 Q418 420 460 432 L460 400 Q418 388 380 404 Z" fill="#0e7c86" stroke="#1b1714" stroke-width="5.5" stroke-linejoin="round"/>
-  <path d="M380 404 L380 438" stroke="#1b1714" stroke-width="4.5"/>
-  <path d="M316 408 Q344 400 368 408M316 420 Q344 412 368 420M444 408 Q416 400 392 408M444 420 Q416 412 392 420" stroke="#fff8e7" stroke-width="3.6" stroke-linecap="round" opacity=".8"/>
-  <!-- 书签丝带 -->
-  <path d="M450 403 L470 394 L470 425 L450 433 Z" fill="#e9b44c" stroke="#1b1714" stroke-width="4.5" stroke-linejoin="round"/>
-  <path d="M460 400 L460 428" stroke="#1b1714" stroke-width="3" opacity=".45"/>
-  <!-- 台面两侧选择卡片 -->
-  <g transform="rotate(-13 232 428)">
-    <rect x="204" y="410" width="56" height="36" rx="8" fill="#fffdf7" stroke="#1b1714" stroke-width="5.5"/>
-    <circle cx="218" cy="428" r="5" fill="#0e7c86"/>
-    <path d="M229 423h22M229 433h15" stroke="#1b1714" stroke-width="3.8" stroke-linecap="round" opacity=".6"/>
+  <path d="M392 412v34l9-8 7 14 8-4-7-14 12 0Z" fill="#ffffff" stroke="#111010" stroke-width="4.5"/>
+  <!-- 左侧悬浮：分叉徽章 -->
+  <circle cx="67" cy="180" r="23" fill="#111010" opacity=".25"/>
+  <circle cx="64" cy="176" r="23" fill="#fffdf7" stroke="#111010" stroke-width="6.5"/>
+  <path d="M64 187v-11M64 176l-10-9M64 176l10-9" fill="none" stroke="#111010" stroke-width="4.6"/>
+  <circle cx="53.5" cy="166" r="4.4" fill="#0e7c86" stroke="#111010" stroke-width="2.6"/>
+  <circle cx="74.5" cy="166" r="4.4" fill="#e9b44c" stroke="#111010" stroke-width="2.6"/>
+  <!-- 右侧悬浮：命运骰子 -->
+  <g transform="rotate(10 717 328)">
+    <rect x="696" y="308" width="48" height="48" rx="12" fill="#111010" opacity=".25"/>
+    <rect x="693" y="304" width="48" height="48" rx="12" fill="#fffdf7" stroke="#111010" stroke-width="6.5"/>
+    <circle cx="707" cy="318" r="4.2" fill="#111010"/>
+    <circle cx="727" cy="318" r="4.2" fill="#0e7c86"/>
+    <circle cx="717" cy="328" r="4.2" fill="#111010"/>
+    <circle cx="707" cy="338" r="4.2" fill="#e9b44c"/>
+    <circle cx="727" cy="338" r="4.2" fill="#111010"/>
   </g>
-  <g transform="rotate(13 528 428)">
-    <rect x="500" y="410" width="56" height="36" rx="8" fill="#fffdf7" stroke="#1b1714" stroke-width="5.5"/>
-    <circle cx="514" cy="428" r="5" fill="#e9b44c" stroke="#1b1714" stroke-width="2.5"/>
-    <path d="M525 423h22M525 433h15" stroke="#1b1714" stroke-width="3.8" stroke-linecap="round" opacity=".6"/>
-  </g>
+</g>
 </svg>

@@ -125,7 +125,7 @@ export function Home({
         <img
           className="art"
           src={theme === "celadon" ? "/story-celadon.svg" : "/story.svg"}
-          alt="书页上展开的岔路与城市"
+          alt="翻开的大书、城市与红围巾少年，书页间生长出分支选择图谱"
         />
         <div className="intro">
           <div className="tag">

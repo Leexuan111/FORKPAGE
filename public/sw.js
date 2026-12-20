@@ -1,5 +1,5 @@
 /* 岔页 FORKPAGE 离线外壳：只缓存同源静态资源，绝不拦截跨域模型 API。 */
-const CACHE = "forkpage-shell-v2";
+const CACHE = "forkpage-shell-v3";
 const CORE = [
   "/",
   "/index.html",
