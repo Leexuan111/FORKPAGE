@@ -3,8 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#be2032" />
+    <meta name="theme-color" id="forkThemeColor" content="#be2032" />
+    <script>
+      // 首帧前应用已保存的配色主题，避免换肤闪烁；与 src/theme.ts 的键和取值保持一致。
+      try {
+        var forkTheme = localStorage.getItem("fork-app-theme");
+        if (forkTheme === "celadon" || forkTheme === "fork") {
+          document.documentElement.dataset.appTheme = forkTheme;
+          var themeMeta = document.getElementById("forkThemeColor");
+          if (themeMeta)
+            themeMeta.setAttribute(
+              "content",
+              forkTheme === "celadon" ? "#0e7c86" : "#be2032",
+            );
+        }
+      } catch (e) {}
+    </script>
     <link rel="icon" type="image/svg+xml" href="/story.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>岔页 · AI 互动小说</title>
   </head>

@@ -7,6 +7,7 @@ import {
   Loader2,
   RotateCcw,
   ScrollText,
+  Search,
   Share2,
   Sparkles,
   Square,
@@ -14,11 +15,14 @@ import {
   Trophy,
   Volume2,
   Wand2,
+  Workflow,
 } from "lucide-react";
 import { turn } from "./ai";
-import { demoTurn } from "./demo";
+// demoTurn 仅在游玩体验书时动态 import("./demo")，避免三本体验剧本进入 Reader 主依赖。
 import { CANON_LANE } from "./tianming/canon";
 import { getBookUsage } from "./usage";
+import { SearchView } from "./SearchView";
+import { GraphView } from "./GraphView";
 import {
   getEndings,
   recordEnding,
@@ -26,7 +30,14 @@ import {
 } from "./endings";
 import type { Book, Config, Run, Save, Step } from "./types";
 
-type ViewId = "play" | "read" | "info" | "history" | "gallery";
+type ViewId =
+  | "play"
+  | "read"
+  | "search"
+  | "info"
+  | "history"
+  | "graph"
+  | "gallery";
 type ReaderPrefs = {
   fontSize: number;
   lineHeight: number;
@@ -64,9 +75,17 @@ type Props = {
   startPrep: () => void;
   prepOne: () => void;
   stopPrep: () => void;
+  /** 完整剧本 chunk 水合中：遮罩全部操作，避免在空桩上游玩/保存。 */
+  hydrating?: boolean;
 };
 
-function Generating({ label }: { label: string }) {
+function Generating({
+  label,
+  preview,
+}: {
+  label: string;
+  preview?: string;
+}) {
   return (
     <div className="writing">
       <div className="writingHead">
@@ -78,10 +97,19 @@ function Generating({ label }: { label: string }) {
           <i />
         </span>
       </div>
-      <div className="skeleton" style={{ width: "88%" }} />
-      <div className="skeleton" style={{ width: "96%" }} />
-      <div className="skeleton" style={{ width: "72%" }} />
-      <div className="skeleton" style={{ width: "90%" }} />
+      {preview ? (
+        <p className="streamPreview">
+          {preview}
+          <span className="caret" />
+        </p>
+      ) : (
+        <>
+          <div className="skeleton" style={{ width: "88%" }} />
+          <div className="skeleton" style={{ width: "96%" }} />
+          <div className="skeleton" style={{ width: "72%" }} />
+          <div className="skeleton" style={{ width: "90%" }} />
+        </>
+      )}
     </div>
   );
 }
@@ -133,6 +161,7 @@ export default function Reader({
   startPrep,
   prepOne,
   stopPrep,
+  hydrating = false,
 }: Props) {
   const demo = b.source === "体验";
   const p = b.nodes.find((n) => n.id === b.current);
@@ -144,6 +173,8 @@ export default function Reader({
   const [input, setInput] = useState("");
   const [role, setRole] = useState(b.roles[0] ?? "");
   const [pending, setPending] = useState(false);
+  // 流式生成中已到达的 scene 片段（仅用于等待期预览，权威结果以最终校验为准）。
+  const [streamPreview, setStreamPreview] = useState("");
   const [prefs, setPrefs] = useState<ReaderPrefs>(loadPrefs);
   const [endings, setEndings] = useState<EndingRecord[]>(() =>
     getEndings(b.id),
@@ -319,11 +350,14 @@ export default function Reader({
     const player = parent?.role || role || b.roles[0];
     if (!demo && !b.arcs[arc]) return;
     setPending(true);
+    setStreamPreview("");
     try {
       await run(async (signal) => {
         const result = demo
-          ? demoTurn(b, parent, action)
-          : await turn(config, b, player, arc, parent, action, signal);
+          ? (await import("./demo")).demoTurn(b, parent, action)
+          : await turn(config, b, player, arc, parent, action, signal, {
+              onPartial: (fragment) => setStreamPreview(fragment),
+            });
         if (signal.aborted) return;
         const id = crypto.randomUUID();
         let lane: string | undefined;
@@ -374,6 +408,7 @@ export default function Reader({
       });
     } finally {
       setPending(false);
+      setStreamPreview("");
     }
   }
 
@@ -520,6 +555,12 @@ export default function Reader({
         } as CSSProperties
       }
     >
+      {hydrating && (
+        <div className="hydrateGate" role="status" aria-live="polite">
+          <Loader2 className="spin" size={30} />
+          <p>正在装入完整剧本…</p>
+        </div>
+      )}
       <header className="rhead">
         <button className="ghost" onClick={back} aria-label="返回书架">
           <ArrowLeft />
@@ -537,8 +578,10 @@ export default function Reader({
             [
               ["play", "剧情", BookMarked],
               ["read", "原文", ScrollText],
+              ["search", "搜索", Search],
               ["info", "篇章", Sparkles],
               ["history", "时间线", Clock3],
+              ["graph", "图谱", Workflow],
               ["gallery", "图鉴", Trophy],
             ] as const
           ).map(([id, label, Icon]) => (
@@ -651,7 +694,10 @@ export default function Reader({
                   <article className="scene">{p.scene}</article>
 
                   {pending ? (
-                    <Generating label="正在书写你的选择带来的后果" />
+                    <Generating
+                      label="正在书写你的选择带来的后果"
+                      preview={streamPreview}
+                    />
                   ) : p.end === "play" ? (
                     <>
                       <div className="options">
@@ -821,6 +867,21 @@ export default function Reader({
                 <p className="muted">内置小说还没有载入。</p>
               )}
             </div>
+          )}
+
+          {view === "search" && (
+            <SearchView
+              book={b}
+              onOpenChapter={(i) => {
+                setChapter(i);
+                setView("read");
+              }}
+              onJumpNode={jump}
+            />
+          )}
+
+          {view === "graph" && (
+            <GraphView book={b} currentId={p?.id} onJumpNode={jump} />
           )}
 
           {view === "info" && (

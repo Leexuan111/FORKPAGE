@@ -19,9 +19,11 @@ import {
   Workflow,
   Link2,
   CircleHelp,
+  Palette,
 } from "lucide-react";
 import type { Book } from "./types";
 import { allEndingCounts } from "./endings";
+import { THEMES, type AppThemeId } from "./theme";
 
 function hash(title: string) {
   return [...title].reduce((n, c) => n + c.charCodeAt(0), 0);
@@ -31,7 +33,7 @@ function Cover({ b }: { b: Book }) {
   const n = hash(b.title) % 3;
   return (
     <svg viewBox="0 0 120 152" className="cover" aria-hidden="true">
-      <rect width="120" height="152" fill={["#be2032", "#247c99", "#467566"][n]} />
+      <rect width="120" height="152" fill={`var(--cover-${n + 1})`} />
       <circle cx="68" cy="61" r="39" fill="#ffebc5" />
       <g fill="#13141b">
         {n === 0 ? (
@@ -90,6 +92,8 @@ export function Home({
   createScript,
   importUrl,
   showTutorial,
+  theme,
+  onThemeChange,
 }: {
   books: Book[];
   open: (b: Book) => void;
@@ -110,6 +114,9 @@ export function Home({
   importUrl?: () => void;
   /** 打开使用教程弹窗 */
   showTutorial?: () => void;
+  /** 当前应用配色主题与切换回调（阅读器正文背景主题与此独立） */
+  theme: AppThemeId;
+  onThemeChange: (id: AppThemeId) => void;
 }) {
   const shelf = useRef<HTMLDivElement>(null);
   const [manage, setManage] = useState(false);
@@ -132,6 +139,23 @@ export function Home({
             <strong>FORKPAGE</strong>
           </div>
           <div className="headActions">
+            <label
+              className="themePick"
+              title="切换应用配色（不影响阅读器内的背景主题）"
+            >
+              <Palette size={16} />
+              <select
+                aria-label="应用配色主题"
+                value={theme}
+                onChange={(e) => onThemeChange(e.target.value as AppThemeId)}
+              >
+                {THEMES.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </label>
             {showTutorial && (
               <button
                 type="button"
@@ -149,7 +173,11 @@ export function Home({
             </button>
           </div>
         </header>
-        <img className="art" src="/story.svg" alt="书页上展开的岔路与城市" />
+        <img
+          className="art"
+          src={theme === "celadon" ? "/story-celadon.svg" : "/story.svg"}
+          alt="书页上展开的岔路与城市"
+        />
         <div className="intro">
           <div className="tag">
             <em>INTERACTIVE FICTION</em> <span> / AI 互动小说</span>
@@ -357,6 +385,26 @@ export function Home({
           )}
         </div>
       </section>
+      <footer className="siteFoot">
+        <p className="footClaim">
+          本站所有故事内容（含内置体验书与导入文本）版权均属于<b>原作者</b>
+          ，本站仅提供个人学习与互动阅读，不提供原文下载、不用于任何商业用途；如认为内容侵犯了您的权益，请联系我们，核实后
+          <b className="footDel">必删</b>。
+        </p>
+        <p className="footMeta">
+          <span>© {new Date().getFullYear()} 岔页 FORKPAGE</span>
+          <span className="footDot">·</span>
+          <span>存档仅保存在本机浏览器</span>
+          <span className="footDot">·</span>
+          <a
+            href="https://github.com/Leexuan111/FORKPAGE"
+            target="_blank"
+            rel="noreferrer"
+          >
+            GitHub 仓库
+          </a>
+        </p>
+      </footer>
     </main>
   );
 }

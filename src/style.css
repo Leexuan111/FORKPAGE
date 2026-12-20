@@ -1,10 +1,53 @@
 * {
   box-sizing: border-box;
 }
-body {
+/* 应用级主题 token：默认「经典绯红」；[data-app-theme] 只换色板，不改风格。 */
+:root {
   --ink: #121115;
-  --red: #ed0936;
+  --accent: #ed0936;
+  --accent-dark: #cc002a;
+  --hover-ink: #39363e;
   --paper: #f8f5eb;
+  --surface: #fffdf7;
+  --field: #ffffff;
+  --line: #222222;
+  --line-soft: #e2dccd;
+  --soft: #e8e5dc;
+  --cover-1: #be2032;
+  --cover-2: #247c99;
+  --cover-3: #467566;
+  /* 品牌色的语义衍生：深底亮字、浅色底纹、选中暗底、半调网点。 */
+  --accent-bright: #ff5573;
+  --accent-soft: #fff2f4;
+  --accent-soft-2: #f7edf0;
+  --accent-soft-3: #e7c3cb;
+  --accent-ink: #3a262c;
+  --accent-dot: #78021f55;
+  --paper-alpha: rgba(248, 245, 235, 0.94);
+}
+:root[data-app-theme="celadon"] {
+  --ink: #10232a;
+  --accent: #0e7c86;
+  --accent-dark: #0a5d65;
+  --hover-ink: #274c55;
+  --paper: #f4f8f5;
+  --surface: #fbfefc;
+  --field: #ffffff;
+  --line: #173a42;
+  --line-soft: #cdddda;
+  --soft: #dfeae6;
+  --cover-1: #0e7c86;
+  --cover-2: #247c99;
+  --cover-3: #467566;
+  --accent-bright: #35cdda;
+  --accent-soft: #e9f6f5;
+  --accent-soft-2: #eef6f5;
+  --accent-soft-3: #bfe0dd;
+  --accent-ink: #12383f;
+  --accent-dot: #04303a55;
+  --paper-alpha: rgba(244, 248, 245, 0.94);
+}
+body {
   background: var(--ink);
   font:
     16px/1.6 "Microsoft YaHei",
@@ -32,7 +75,7 @@ button {
   transition: 0.16s;
 }
 button:hover {
-  background: #39363e;
+  background: var(--hover-ink);
   transform: translateY(-2px);
 }
 button:disabled {
@@ -44,19 +87,19 @@ button svg {
 }
 .red,
 button.light:hover {
-  background: var(--red);
+  background: var(--accent);
   color: white;
 }
 .red:hover {
-  background: #cc002a;
+  background: var(--accent-dark);
 }
 .light {
-  background: #e8e5dc;
+  background: var(--soft);
   color: var(--ink);
 }
 .accent,
 i {
-  color: var(--red);
+  color: var(--accent);
 }
 h1,
 h2,
@@ -89,8 +132,8 @@ input:not([type="checkbox"]),
 textarea,
 select {
   padding: 10px;
-  background: #fff;
-  border: 2px solid #222;
+  background: var(--field);
+  border: 2px solid var(--line);
   border-radius: 0;
   width: 100%;
   min-width: 0;
@@ -125,8 +168,8 @@ small {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(#78021f55 1px, transparent 1.3px) 0 0/6px 6px,
-    var(--red);
+    radial-gradient(var(--accent-dot) 1px, transparent 1.3px) 0 0/6px 6px,
+    var(--accent);
   clip-path: polygon(
     61% 0,
     100% 0,
@@ -165,7 +208,7 @@ header strong {
 header button,
 .actions button {
   transform: skew(-8deg);
-  box-shadow: 4px 4px var(--red);
+  box-shadow: 4px 4px var(--accent);
 }
 header button {
   box-shadow: 4px 4px var(--paper);
@@ -184,7 +227,7 @@ header button {
   z-index: 1;
 }
 .tag em {
-  background: var(--red);
+  background: var(--accent);
   color: white;
   padding: 6px 10px;
   display: inline-block;
@@ -209,14 +252,14 @@ header button {
 .intro h1 span {
   display: inline-block;
   transform: rotate(8deg);
-  background: var(--red);
+  background: var(--accent);
   padding: 0 12px 9px 5px;
   line-height: 1;
   box-shadow: 6px 6px var(--ink);
 }
 .intro h1 small {
   position: absolute;
-  color: var(--red);
+  color: var(--accent);
   font: 1000 italic 0.7em Arial;
   top: -0.06em;
   letter-spacing: -0.08em;
@@ -284,8 +327,8 @@ header button {
 .book:hover,
 .new:hover {
   background: #343239;
-  border-color: var(--red);
-  box-shadow: 4px 4px var(--red);
+  border-color: var(--accent);
+  box-shadow: 4px 4px var(--accent);
 }
 .cover {
   width: 104px;
@@ -310,7 +353,7 @@ header button {
 }
 .book b {
   display: block;
-  color: #ff5573;
+  color: var(--accent-bright);
   font-size: 14px;
   margin-top: 12px;
 }
@@ -336,7 +379,7 @@ header button {
   max-height: 92dvh;
   overflow: auto;
   border: 3px solid var(--ink);
-  box-shadow: 7px 7px var(--red);
+  box-shadow: 7px 7px var(--accent);
   overflow-wrap: anywhere;
 }
 .bar {
@@ -376,7 +419,7 @@ header button {
 progress {
   width: 100%;
   display: block;
-  accent-color: var(--red);
+  accent-color: var(--accent);
 }
 .choice {
   text-align: left;
@@ -385,7 +428,7 @@ progress {
 .notice {
   background: #fff;
   padding: 18px;
-  border-left: 5px solid var(--red);
+  border-left: 5px solid var(--accent);
 }
 .timeline {
   max-height: 46vh;
@@ -431,7 +474,7 @@ progress {
     top: 14px;
   }
   header button {
-    box-shadow: 3px 3px var(--red);
+    box-shadow: 3px 3px var(--accent);
     font-size: 14px;
   }
   .intro h1 {
@@ -591,7 +634,7 @@ progress {
   align-items: center;
   gap: 20px;
   padding: 14px 4vw;
-  background: rgba(248, 245, 235, 0.94);
+  background: var(--paper-alpha);
   backdrop-filter: blur(8px);
   border-bottom: 3px solid var(--ink);
 }
@@ -621,7 +664,7 @@ progress {
   min-width: 0;
 }
 .rtitle small {
-  color: var(--red);
+  color: var(--accent);
   font-weight: bold;
   letter-spacing: 1px;
 }
@@ -661,7 +704,7 @@ progress {
   background: var(--ink);
   color: white;
   font-size: 14px;
-  border-bottom: 3px solid var(--red);
+  border-bottom: 3px solid var(--accent);
 }
 .prepbar small {
   color: #bbb;
@@ -676,7 +719,7 @@ progress {
 .prepMeter i {
   display: block;
   height: 100%;
-  background: var(--red);
+  background: var(--accent);
   transition: width 0.5s ease;
 }
 .rgrid {
@@ -698,10 +741,10 @@ progress {
   gap: 14px;
 }
 .card {
-  background: #fffdf7;
+  background: var(--surface);
   border: 2px solid var(--ink);
   padding: 18px;
-  box-shadow: 4px 4px 0 #12111514;
+  box-shadow: 4px 4px 0 color-mix(in srgb, var(--ink) 8%, transparent);
   animation: rise 0.4s ease both;
 }
 .card h3 {
@@ -740,7 +783,7 @@ progress {
   max-width: 34em;
 }
 .emptyCard svg {
-  color: var(--red);
+  color: var(--accent);
 }
 .sceneWrap {
   animation: fadeIn 0.35s ease both;
@@ -787,7 +830,7 @@ progress {
   gap: 10px;
 }
 .option {
-  background: #fffdf7;
+  background: var(--surface);
   color: var(--ink);
   border: 2px solid var(--ink);
   justify-content: flex-start;
@@ -797,18 +840,18 @@ progress {
   font-weight: normal;
   font-size: 16px;
   animation: rise 0.4s ease both;
-  box-shadow: 3px 3px 0 #1211151f;
+  box-shadow: 3px 3px 0 color-mix(in srgb, var(--ink) 12%, transparent);
 }
 .option:hover {
-  background: var(--red);
+  background: var(--accent);
   color: white;
-  border-color: var(--red);
+  border-color: var(--accent);
   transform: translate(-1px, -2px);
   box-shadow: 5px 5px 0 var(--ink);
 }
 .option .no {
   font: 900 italic 14px Arial;
-  color: var(--red);
+  color: var(--accent);
   letter-spacing: 0;
 }
 .option:hover .no {
@@ -829,12 +872,12 @@ progress {
   flex-wrap: wrap;
   padding: 22px;
   border: 2px dashed var(--ink);
-  background: #fffdf7;
+  background: var(--surface);
   margin-top: 8px;
   animation: pop 0.4s ease both;
 }
 .ending svg {
-  color: var(--red);
+  color: var(--accent);
   flex-shrink: 0;
 }
 .ending h2 {
@@ -846,19 +889,19 @@ progress {
   margin-top: 4px;
 }
 .ending.dead {
-  border-color: var(--red);
-  background: #fff2f4;
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 .ending.dead svg,
 .ending.dead h2 {
-  color: var(--red);
+  color: var(--accent);
 }
 .backStep {
   margin-top: 22px;
 }
 .writing {
   border: 2px solid #d9d3c4;
-  background: #fffdf7;
+  background: var(--surface);
   padding: 18px;
   margin-top: 16px;
   animation: fadeIn 0.25s ease both;
@@ -886,7 +929,7 @@ progress {
 .dots i {
   width: 4px;
   height: 4px;
-  background: var(--red);
+  background: var(--accent);
   border-radius: 50%;
   animation: dot 1.2s infinite;
 }
@@ -929,7 +972,7 @@ progress {
   background: #c98a12;
 }
 .meter i.low {
-  background: var(--red);
+  background: var(--accent);
 }
 .readView,
 .infoView,
@@ -967,8 +1010,8 @@ progress {
   text-align: left;
   background: #fff;
   color: var(--ink);
-  border: 2px solid #e2dccd;
-  border-left: 5px solid var(--red);
+  border: 2px solid var(--line-soft);
+  border-left: 5px solid var(--accent);
   padding: 12px 14px;
   font-weight: normal;
   margin-top: 8px;
@@ -979,7 +1022,7 @@ progress {
 }
 .arcNo {
   font: 900 italic 18px Arial;
-  color: var(--red);
+  color: var(--accent);
 }
 .arc b {
   display: block;
@@ -1007,7 +1050,7 @@ progress {
   justify-content: flex-start;
   background: #fff;
   color: var(--ink);
-  border: 2px solid #e2dccd;
+  border: 2px solid var(--line-soft);
   font-weight: normal;
   padding: 10px 14px;
 }
@@ -1023,7 +1066,7 @@ progress {
 .timeline .tn {
   grid-row: span 2;
   font: bold 13px Arial;
-  color: var(--red);
+  color: var(--accent);
 }
 .timeline small {
   color: #888;
@@ -1043,7 +1086,7 @@ progress {
   color: white;
   padding: 11px 15px;
   font-size: 14px;
-  box-shadow: 4px 4px var(--red);
+  box-shadow: 4px 4px var(--accent);
   animation: rise 0.3s ease both;
 }
 .muted {
@@ -1057,13 +1100,13 @@ progress {
   font-size: 14px;
 }
 .importStat svg {
-  color: var(--red);
+  color: var(--accent);
 }
 .chapterPreview {
   max-height: 150px;
   overflow: hidden;
   background: #fff;
-  border: 2px solid #e2dccd;
+  border: 2px solid var(--line-soft);
   padding: 12px 14px;
   position: relative;
   font-size: 14px;
@@ -1087,11 +1130,11 @@ progress {
   gap: 14px;
   align-items: flex-start;
   background: #fff;
-  border-left: 5px solid var(--red);
+  border-left: 5px solid var(--accent);
   padding: 14px 16px;
 }
 .composeHint svg {
-  color: var(--red);
+  color: var(--accent);
   flex-shrink: 0;
 }
 .composeHint p {
@@ -1196,7 +1239,7 @@ details summary {
   color: #c7c0b1;
 }
 .laneHead.custom {
-  border-left: 8px solid var(--red);
+  border-left: 8px solid var(--accent);
 }
 .laneHead.legacy {
   border-left: 8px solid #9a9488;
@@ -1238,8 +1281,8 @@ details summary {
   color: var(--paper);
 }
 .laneTag.custom {
-  background: var(--red);
-  border-color: var(--red);
+  background: var(--accent);
+  border-color: var(--accent);
   color: #fff;
 }
 .instantHint {
@@ -1315,8 +1358,8 @@ details summary {
   color: #fff;
 }
 .iconBtn.danger:hover {
-  background: var(--red);
-  border-color: var(--red);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 .pickBox {
   flex: none;
@@ -1330,16 +1373,16 @@ details summary {
   color: #fff;
 }
 .pickBox.on {
-  background: var(--red);
-  border-color: var(--red);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 .book.manageable {
   cursor: pointer;
 }
 .book.picked {
-  border-color: var(--red);
-  box-shadow: 4px 4px var(--red);
-  background: #3a262c;
+  border-color: var(--accent);
+  box-shadow: 4px 4px var(--accent);
+  background: var(--accent-ink);
 }
 .manageBar {
   display: flex;
@@ -1362,15 +1405,15 @@ details summary {
   color: #e6e3ec;
 }
 .manageBar .restoreBtn:hover {
-  background: var(--red);
-  border-color: var(--red);
+  background: var(--accent);
+  border-color: var(--accent);
   transform: translateY(-2px);
 }
 button.danger {
-  background: var(--red);
+  background: var(--accent);
 }
 button.danger:hover {
-  background: #c2002f;
+  background: var(--accent-dark);
 }
 .delList {
   list-style: none;
@@ -1387,7 +1430,7 @@ button.danger:hover {
   gap: 2px;
   padding: 9px 13px;
   background: #fff;
-  border-left: 4px solid var(--red);
+  border-left: 4px solid var(--accent);
 }
 .delList li small {
   color: #7a7468;
@@ -1416,7 +1459,7 @@ button.danger:hover {
 .settingsGroup {
   margin-top: 12px;
   padding-top: 14px;
-  border-top: 2px dashed #12111533;
+  border-top: 2px dashed color-mix(in srgb, var(--ink) 20%, transparent);
   display: grid;
   gap: 10px;
 }
@@ -1426,8 +1469,8 @@ button.danger:hover {
 }
 .usageBox {
   border: 2px solid var(--ink);
-  background: #fffdf7;
-  box-shadow: 3px 3px 0 #1211151f;
+  background: var(--surface);
+  box-shadow: 3px 3px 0 color-mix(in srgb, var(--ink) 12%, transparent);
   padding: 12px;
   display: grid;
   gap: 10px;
@@ -1472,20 +1515,20 @@ button.danger:hover {
   align-items: center;
   gap: 5px;
   border: 1.5px solid var(--ink);
-  background: #fffdf7;
+  background: var(--surface);
   color: var(--ink);
   padding: 3px 10px;
   font-size: 12px;
   line-height: 1.6;
-  box-shadow: 2px 2px 0 #12111526;
+  box-shadow: 2px 2px 0 color-mix(in srgb, var(--ink) 15%, transparent);
 }
 .speakBtn:hover {
   transform: translate(-1px, -1px);
   box-shadow: 3px 3px 0 var(--ink);
 }
 .speakBtn.on {
-  background: var(--red);
-  border-color: var(--red);
+  background: var(--accent);
+  border-color: var(--accent);
   color: #fff;
 }
 .endingActions {
@@ -1523,7 +1566,7 @@ button.danger:hover {
 }
 .prefLine input[type="range"] {
   width: 100%;
-  accent-color: var(--red);
+  accent-color: var(--accent);
 }
 .themeRow {
   gap: 8px;
@@ -1578,7 +1621,7 @@ button.danger:hover {
 .galleryMeter i {
   display: block;
   height: 100%;
-  background: var(--red);
+  background: var(--accent);
   transition: width 0.4s ease;
 }
 .endingGrid {
@@ -1593,9 +1636,9 @@ button.danger:hover {
   text-align: left;
   border: 2px solid var(--ink);
   padding: 15px;
-  background: #fffdf7;
+  background: var(--surface);
   color: var(--ink);
-  box-shadow: 3px 3px 0 #1211151f;
+  box-shadow: 3px 3px 0 color-mix(in srgb, var(--ink) 12%, transparent);
   min-height: 168px;
 }
 button.endingCard:hover:not(:disabled) {
@@ -1603,7 +1646,7 @@ button.endingCard:hover:not(:disabled) {
   box-shadow: 5px 5px 0 var(--ink);
 }
 .endingCard.dead {
-  background: #f7edf0;
+  background: var(--accent-soft-2);
 }
 .endingCard.clear {
   background: #fbf2df;
@@ -1629,7 +1672,7 @@ button.endingCard:hover:not(:disabled) {
   background: var(--paper);
 }
 .endingCard.dead .ecIcon {
-  background: #e7c3cb;
+  background: var(--accent-soft-3);
 }
 .endingCard.clear .ecIcon {
   background: #f0cf8e;
@@ -1668,8 +1711,8 @@ button.endingCard:hover:not(:disabled) {
   color: var(--paper);
 }
 .hero .actions .scriptEntry:hover {
-  background: var(--red);
-  border-color: var(--red);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 @media (max-width: 620px) {
@@ -1695,7 +1738,7 @@ button.endingCard:hover:not(:disabled) {
 header .tutorialEntry {
   background: var(--paper);
   color: var(--ink);
-  box-shadow: 4px 4px var(--red);
+  box-shadow: 4px 4px var(--accent);
 }
 header .tutorialEntry:hover {
   background: var(--ink);
@@ -1719,16 +1762,16 @@ header .tutorialEntry:hover {
   margin: -2px 0 2px;
   background: color-mix(in srgb, var(--paper) 94%, transparent);
   backdrop-filter: blur(4px);
-  border-bottom: 2px dashed #12111533;
+  border-bottom: 2px dashed color-mix(in srgb, var(--ink) 20%, transparent);
 }
 .tuChip {
   padding: 6px 13px;
   font-size: 13px;
   font-weight: 700;
   border: 1.5px solid var(--ink);
-  background: #fffdf7;
+  background: var(--surface);
   color: var(--ink);
-  box-shadow: 2px 2px 0 #12111526;
+  box-shadow: 2px 2px 0 color-mix(in srgb, var(--ink) 15%, transparent);
   border-radius: 999px;
   transform: none;
 }
@@ -1751,7 +1794,7 @@ header .tutorialEntry:hover {
   border-bottom: 3px solid var(--ink);
 }
 .tuH2 svg {
-  color: var(--red);
+  color: var(--accent);
   flex-shrink: 0;
 }
 .tuGrid {
@@ -1763,9 +1806,9 @@ header .tutorialEntry:hover {
   display: flex;
   gap: 11px;
   border: 2px solid var(--ink);
-  background: #fffdf7;
+  background: var(--surface);
   padding: 13px 14px;
-  box-shadow: 3px 3px 0 #1211151a;
+  box-shadow: 3px 3px 0 color-mix(in srgb, var(--ink) 10%, transparent);
 }
 .tuIcon {
   flex-shrink: 0;
@@ -1776,7 +1819,7 @@ header .tutorialEntry:hover {
   height: 32px;
   border: 1.5px solid var(--ink);
   background: var(--paper);
-  color: var(--red);
+  color: var(--accent);
 }
 .tuItem b {
   display: block;
@@ -1810,7 +1853,7 @@ header .tutorialEntry:hover {
   top: 11px;
   width: 8px;
   height: 8px;
-  background: var(--red);
+  background: var(--accent);
   transform: rotate(45deg);
 }
 .tuList li svg {
@@ -1820,7 +1863,7 @@ header .tutorialEntry:hover {
 }
 .tuList em {
   font-style: normal;
-  color: var(--red);
+  color: var(--accent);
   font-weight: 700;
 }
 .tuList kbd,
@@ -1843,9 +1886,9 @@ header .tutorialEntry:hover {
   font-size: 12.5px;
   line-height: 1.7;
   color: #6b6872;
-  border-left: 4px solid var(--red);
+  border-left: 4px solid var(--accent);
   padding: 8px 12px;
-  background: #fffdf7;
+  background: var(--surface);
   white-space: normal;
 }
 .tuFooter {
@@ -1854,7 +1897,7 @@ header .tutorialEntry:hover {
   justify-content: space-between;
   gap: 14px;
   flex-wrap: wrap;
-  border-top: 2px dashed #12111533;
+  border-top: 2px dashed color-mix(in srgb, var(--ink) 20%, transparent);
   padding-top: 16px;
 }
 .tuFooter span {
@@ -1888,6 +1931,654 @@ header .tutorialEntry:hover {
   }
   .tuStart {
     width: 100%;
+  }
+}
+
+/* 懒加载视图占位 */
+.routeLoading {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 15px;
+}
+.dialogLoading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 10px;
+  font-weight: 700;
+}
+
+/* 主页头部：应用配色切换器（只换色板，风格不变） */
+header .themePick {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--accent);
+  cursor: pointer;
+  transition: 0.16s;
+}
+header .themePick:hover {
+  transform: translateY(-2px);
+}
+header .themePick > svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+header .themePick select {
+  width: auto;
+  min-width: 0;
+  padding: 2px 4px;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+header .themePick select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+@media (max-width: 620px) {
+  header .themePick {
+    padding: 7px 8px;
+    gap: 4px;
+  }
+  header .themePick select {
+    font-size: 12px;
+  }
+}
+
+/* ===== 流式生成片段预览 ===== */
+.streamPreview {
+  margin: 4px 0 2px;
+  padding: 12px 14px;
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 14.5px;
+  line-height: 1.85;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--accent);
+  animation: fadeIn 0.2s ease both;
+}
+.streamPreview .caret {
+  display: inline-block;
+  width: 8px;
+  height: 16px;
+  margin-left: 3px;
+  background: var(--accent);
+  vertical-align: -2px;
+  animation: forkCaretBlink 0.9s steps(1) infinite;
+}
+@keyframes forkCaretBlink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* ===== 用量：14 天柱状图 / 按书占比 / 导出操作 ===== */
+.usageChart {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  height: 128px;
+  padding: 10px 10px 0;
+  background: var(--paper);
+  border: 1.5px solid var(--line-soft);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.uCol {
+  flex: 1 0 26px;
+  min-width: 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.uVal {
+  font-size: 10px;
+  line-height: 1;
+  color: var(--hover-ink);
+  white-space: nowrap;
+  min-height: 10px;
+}
+.uTrack {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  border: 1px solid var(--line-soft);
+}
+.uBar {
+  display: block;
+  width: 100%;
+  background: var(--accent);
+  transition: height 0.3s ease;
+}
+.uCol:hover .uBar {
+  background: var(--accent-dark);
+}
+.uCol > small {
+  font-size: 10px;
+  color: var(--hover-ink);
+  white-space: nowrap;
+  padding-bottom: 3px;
+}
+.usageBooks {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.uBookRow {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.uBookTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.uBookTop b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.uBookTop span {
+  flex-shrink: 0;
+  color: var(--hover-ink);
+  font-size: 11.5px;
+}
+.uBookTrack {
+  height: 8px;
+  background: var(--soft);
+  border: 1px solid var(--line-soft);
+}
+.uBookTrack i {
+  display: block;
+  height: 100%;
+  background: var(--cover-2);
+  transition: width 0.3s ease;
+}
+.uBookId {
+  font-size: 10.5px;
+  word-break: break-all;
+}
+.usageActions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.usageActions .ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.usageActions .ghost.danger {
+  color: var(--accent-dark);
+}
+.usageActions .ghost:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+@media (max-width: 620px) {
+  .usageChart {
+    gap: 4px;
+    height: 112px;
+  }
+  .uCol {
+    flex-basis: 22px;
+    min-width: 22px;
+  }
+}
+
+/* ===== Reader：tab 过多时横向滚动（搜索/图谱加入后共 7 个） ===== */
+.rtabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.rtabs::-webkit-scrollbar {
+  display: none;
+}
+
+/* ===== Reader：全文搜索 ===== */
+.searchView {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: fadeIn 0.2s ease both;
+}
+.searchBox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 2px solid var(--ink);
+  background: var(--field);
+  box-shadow: 3px 3px 0 var(--accent);
+}
+.searchBox > svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.searchBox input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 4px 0;
+}
+.searchBox input:focus {
+  outline: none;
+}
+.searchBox .ghost {
+  flex-shrink: 0;
+}
+.searchHint {
+  display: grid;
+  gap: 8px;
+  font-size: 13.5px;
+  line-height: 1.8;
+  padding: 14px;
+  border: 1.5px dashed var(--line-soft);
+}
+.searchHint p {
+  margin: 0;
+}
+.searchCount {
+  margin: 2px 2px 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--hover-ink);
+}
+.hit {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  box-shadow: 2px 2px 0 color-mix(in srgb, var(--ink) 14%, transparent);
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+.hit:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--accent);
+}
+.hitIcon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+}
+.hitIcon.node {
+  color: var(--accent);
+}
+.hitBody {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.hitBody > b {
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+.snippet {
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--hover-ink);
+}
+.snippet mark,
+.hitBody mark {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--ink);
+  padding: 0 2px;
+  border-radius: 2px;
+}
+.hitTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+.hitTag {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 8px;
+  border: 1.5px solid var(--ink);
+  background: var(--paper);
+  white-space: nowrap;
+}
+.hitTag.end-dead {
+  background: var(--ink);
+  color: var(--surface);
+}
+.hitTag.end-clear {
+  background: var(--accent);
+  border-color: var(--accent-dark);
+  color: #fff;
+}
+
+/* ===== Reader：分支图谱 ===== */
+.graphView {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: fadeIn 0.2s ease both;
+}
+.graphToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.graphLegend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--hover-ink);
+  flex-wrap: wrap;
+}
+.lgDot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  display: inline-block;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+  margin-left: 6px;
+}
+.lgDot.lgCurrent {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.lgDot.end-dead {
+  background: var(--ink);
+}
+.lgDot.end-clear {
+  background: var(--accent);
+  border-color: var(--accent-dark);
+}
+.graphZoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.graphZoom b {
+  font-size: 12px;
+  min-width: 42px;
+  text-align: center;
+}
+.graphZoom .ghost {
+  padding: 6px 8px;
+}
+.graphWrap {
+  position: relative;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  box-shadow: 4px 4px 0 color-mix(in srgb, var(--ink) 16%, transparent);
+  overflow: hidden;
+}
+.graphScroll {
+  overflow: auto;
+  max-height: 68vh;
+  min-height: 380px;
+  scrollbar-width: thin;
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--ink) 13%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 22px 22px;
+}
+.graphSvg {
+  display: block;
+}
+.graphEmpty {
+  display: grid;
+  place-items: center;
+  min-height: 380px;
+  padding: 30px;
+  text-align: center;
+  color: var(--hover-ink);
+  font-size: 14px;
+  line-height: 1.8;
+}
+.edgeSolid {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  opacity: 0.5;
+}
+.edgeDash {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-dasharray: 6 5;
+  opacity: 0.75;
+}
+.gNode {
+  cursor: pointer;
+}
+.nodeHit {
+  fill: transparent;
+}
+.nodeDot {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  fill: var(--surface);
+}
+.gNode.end-dead .nodeDot {
+  fill: var(--ink);
+}
+.gNode.end-clear .nodeDot {
+  fill: var(--accent);
+  stroke: var(--accent-dark);
+}
+.gNode:hover .nodeDot,
+.gNode.selected .nodeDot {
+  stroke-width: 3.5;
+}
+.gNode.selected .nodeDot {
+  stroke: var(--accent);
+}
+.graphPulse {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: graphPulse 1.8s ease-out infinite;
+}
+@keyframes graphPulse {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.7);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+.graphCard {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: min(320px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--accent);
+  z-index: 5;
+}
+.graphCardHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.graphCardHead b {
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+.graphCardHead .ghost {
+  padding: 2px 6px;
+  flex-shrink: 0;
+}
+.graphCard p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--hover-ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.graphCardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.graphJump {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+@media (max-width: 620px) {
+  .graphScroll {
+    max-height: 60vh;
+    min-height: 320px;
+  }
+  .graphCard {
+    position: static;
+    width: auto;
+    max-height: none;
+    box-shadow: none;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+  }
+}
+
+/* 打开书本时的剧本水合遮罩：盖住整个 Reader，拦截空桩上的误操作。 */
+.hydrateGate {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background:
+    radial-gradient(#00000008 0.7px, transparent 1px) 0 0/5px 5px,
+    var(--paper);
+  color: var(--ink);
+}
+.hydrateGate .spin {
+  color: var(--accent);
+}
+.hydrateGate p {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+/* ===== 主页底部：版权归属与侵权删除声明 ===== */
+.siteFoot {
+  padding: 24px 5vw 32px;
+  text-align: center;
+  background: var(--ink);
+  border-top: 1px solid color-mix(in srgb, var(--paper) 14%, transparent);
+}
+.footClaim {
+  max-width: 940px;
+  margin: 0 auto;
+  font-size: 13.5px;
+  line-height: 1.9;
+  color: color-mix(in srgb, var(--paper) 72%, transparent);
+}
+.footClaim b {
+  color: var(--paper);
+  font-weight: 800;
+}
+.footClaim .footDel {
+  color: var(--accent-bright);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+.footMeta {
+  margin: 10px 0 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--paper) 45%, transparent);
+}
+.footMeta .footDot {
+  opacity: 0.6;
+}
+.footMeta a {
+  color: color-mix(in srgb, var(--paper) 64%, transparent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color 0.16s;
+}
+.footMeta a:hover {
+  color: var(--paper);
+}
+@media (max-width: 620px) {
+  .siteFoot {
+    padding: 20px 6vw 26px;
+  }
+  .footClaim {
+    font-size: 12.5px;
+    line-height: 1.85;
+  }
+  .footMeta {
+    font-size: 11.5px;
+    gap: 6px 9px;
   }
 }
 

@@ -1,25 +1,34 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { z } from "zod";
-import { CheckCircle2, Loader2, Trash2, X } from "lucide-react";
+import { CheckCircle2, Download, Loader2, Trash2, X } from "lucide-react";
 import { Home } from "./Home";
-import Reader from "./Reader";
-import Studio from "./Studio";
-import Editor from "./Editor";
 import Tutorial, { TUTORIAL_SEEN_KEY } from "./Tutorial";
+import { applyTheme, loadTheme, setTheme, type AppThemeId } from "./theme";
 import { ErrorBoundary } from "./ErrorBoundary";
-import { demos } from "./demo";
-import { builtinBooks } from "./builtin";
+import { DEMO_IDS, DEMO_TITLES, demoCatalog } from "./demo/catalog";
+import { BUILTIN_IDS, builtinMetas } from "./builtin";
 import { parseChapters } from "./parse";
 import { prepareNext, test } from "./ai";
 import { db, table } from "./db";
 import {
+  buildUsageCsv,
   clearUsage,
+  getAllUsage,
+  getUsageByBook,
+  getUsageDaily,
   getUsageSummary,
+  type BookUsageRow,
+  type DailyUsage,
   type UsageSummary,
 } from "./usage";
 import type { Book, Config, Run, Save } from "./types";
 import "./style.css";
+
+// 体积较大的视图按需加载，拆出首屏主 chunk；Reader 内还会再动态加载体验剧本数据。
+const Reader = lazy(() => import("./Reader"));
+const Studio = lazy(() => import("./Studio"));
+const Editor = lazy(() => import("./Editor"));
 
 const str = z.string(),
   num = z.number().int().nonnegative();
@@ -72,7 +81,7 @@ function restore(raw: string): Book {
   if (
     (b.current && !seen.has(b.current)) ||
     b.arcs.some((a) => !b.chapters[a.start]) ||
-    (b.source === "体验" && !demos.some((d) => d.title === b.title))
+    (b.source === "体验" && !DEMO_TITLES.has(b.title))
   )
     throw Error("书籍数据不完整");
   return { ...b, id: crypto.randomUUID(), updated: 0 };
@@ -107,12 +116,22 @@ function Dialog({
     </div>
   );
 }
+/** 懒加载视图（Reader/Editor/Studio 的独立 chunk）加载中的全屏占位。 */
+function RouteLoading({ label = "正在打开…" }: { label?: string }) {
+  return (
+    <div className="routeLoading" role="status" aria-live="polite">
+      <Loader2 className="spin" size={26} />
+      <b>{label}</b>
+    </div>
+  );
+}
 const defaults: Config = {
   url: "https://api.openai.com/v1",
   key: "",
   format: "Chat",
   full: false,
   model: "",
+  stream: true,
 };
 const preparedOf = (b: Book) =>
   b.prepared ?? (b.roles.length ? b.chapters.length : 0);
@@ -130,6 +149,8 @@ function App() {
     [msg, notify] = useState(""),
     [busy, setBusy] = useState(false);
   const [usage, setUsage] = useState<UsageSummary | null>(null);
+  const [daily, setDaily] = useState<DailyUsage[] | null>(null);
+  const [byBook, setByBook] = useState<BookUsageRow[] | null>(null);
   // 书架管理：待确认删除的书、重命名目标、轻提示，以及被移除默认书的本地墓碑。
   const [confirmDel, setConfirmDel] = useState<Book[] | null>(null);
   const [renaming, setRenaming] = useState<Book | null>(null);
@@ -137,6 +158,9 @@ function App() {
   const [urlOpen, setUrlOpen] = useState(false);
   const [urlDraft, setUrlDraft] = useState("");
   const [editorOpen, setEditorOpen] = useState(false);
+  // 打开书本时异步装入体验书/内置书完整数据的短暂水合态：期间遮罩 Reader，
+  // 避免用户在目录空桩上点「开始游玩」把仅含一两个节点的书保存覆盖完整剧本。
+  const [hydrating, setHydrating] = useState(false);
   // 使用教程：仅首次进入（本机没有已读标记）自动弹出，之后由主页右上角入口手动打开。
   const [tutorialOpen, setTutorialOpen] = useState<boolean>(() => {
     try {
@@ -145,6 +169,12 @@ function App() {
       return true;
     }
   });
+  // 应用级配色主题：默认经典绯红，可在主页头部切换为青瓷书灯（选择持久化）。
+  const [appTheme, setAppTheme] = useState<AppThemeId>(() => loadTheme());
+  const changeTheme = (id: AppThemeId) => {
+    setAppTheme(id);
+    setTheme(id);
+  };
   const closeTutorial = () => {
     setTutorialOpen(false);
     try {
@@ -197,34 +227,40 @@ function App() {
     (async () => {
       const stored = await table.orderBy("updated").reverse().toArray();
       let next = stored;
-      // 内置书以随版本烘焙的完整预制分支树为准：同 id 的烘焙节点按新版本覆盖
-      // （拿到最新的 next 路由与文案），玩家生成的 AI/自定义支线节点全部保留。
-      // 树版本升级或当前节点失效时，把入口重置到烘焙根节点，保证可即时开玩。
-      for (const bk of builtinBooks) {
-        const ex = stored.find((b) => b.id === bk.id);
-        if (!ex) continue;
-        const oldVersion = ex.treeVersion ?? 0;
-        const bakedIds = new Set(bk.nodes.map((n) => n.id));
-        const mergedNodes = [
-          ...bk.nodes,
-          ...ex.nodes.filter((n) => !bakedIds.has(n.id)),
-        ];
-        const currentExists = mergedNodes.some((n) => n.id === ex.current);
-        const upgraded: Book = {
-          ...ex,
-          arcs: bk.arcs,
-          roles: bk.roles,
-          rules: bk.rules,
-          prepared: ex.chapters.length || bk.prepared,
-          nodes: mergedNodes,
-          treeVersion: bk.treeVersion,
-          current:
-            oldVersion < (bk.treeVersion ?? 1) || !currentExists
-              ? bk.current
-              : ex.current,
-        };
-        await table.put(upgraded);
-        next = next.map((b) => (b.id === bk.id ? upgraded : b));
+      // 内置书的烘焙分支树在独立异步 chunk：仅当本机已有内置书存档、需要合并升级时才加载。
+      // 合并语义不变：同 id 烘焙节点按新版本覆盖（拿到最新 next 路由与文案），
+      // 玩家生成的 AI/自定义支线节点全部保留；树版本升级或当前节点失效时重置到烘焙根节点。
+      const ownedBuiltins = builtinMetas.filter((bk) =>
+        stored.some((b) => b.id === bk.id),
+      );
+      if (ownedBuiltins.length) {
+        const { loadBuiltinBook } = await import("./builtinFull");
+        for (const meta of ownedBuiltins) {
+          const bk = loadBuiltinBook(meta.id);
+          const ex = stored.find((b) => b.id === bk.id)!;
+          const oldVersion = ex.treeVersion ?? 0;
+          const bakedIds = new Set(bk.nodes.map((n) => n.id));
+          const mergedNodes = [
+            ...bk.nodes,
+            ...ex.nodes.filter((n) => !bakedIds.has(n.id)),
+          ];
+          const currentExists = mergedNodes.some((n) => n.id === ex.current);
+          const upgraded: Book = {
+            ...ex,
+            arcs: bk.arcs,
+            roles: bk.roles,
+            rules: bk.rules,
+            prepared: ex.chapters.length || bk.prepared,
+            nodes: mergedNodes,
+            treeVersion: bk.treeVersion,
+            current:
+              oldVersion < (bk.treeVersion ?? 1) || !currentExists
+                ? bk.current
+                : ex.current,
+          };
+          await table.put(upgraded);
+          next = next.map((b) => (b.id === bk.id ? upgraded : b));
+        }
       }
       setBooks(next);
     })();
@@ -260,9 +296,40 @@ function App() {
     return value;
   };
 
+  const refreshUsage = async () => {
+    const [summary, days, booksUsage] = await Promise.all([
+      getUsageSummary(),
+      getUsageDaily(14),
+      getUsageByBook(),
+    ]);
+    setUsage(summary);
+    setDaily(days);
+    setByBook(booksUsage);
+  };
+
   const settings = () => {
     edit({ ...config });
-    void getUsageSummary().then(setUsage);
+    void refreshUsage();
+  };
+
+  /** 导出全部用量记录为带 BOM 的 CSV（空数据时按钮禁用，这里再兜底一次）。 */
+  const exportUsageCsv = async () => {
+    const rows = await getAllUsage();
+    if (!rows.length) return;
+    const url = URL.createObjectURL(
+      new Blob([buildUsageCsv(rows)], { type: "text/csv;charset=utf-8" }),
+    );
+    const a = document.createElement("a");
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    a.href = url;
+    a.download = `forkpage-usage-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(
+      d.getDate(),
+    )}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
   };
 
   /** 确认弹窗中执行删除：清掉 IndexedDB 记录，并对静态默认书写墓碑防止复活。 */
@@ -272,11 +339,7 @@ function App() {
     await table.bulkDelete(ids);
     setBooks((prev) => prev.filter((b) => !ids.includes(b.id)));
     const staticIds = list
-      .filter(
-        (b) =>
-          demos.some((d) => d.id === b.id) ||
-          builtinBooks.some((d) => d.id === b.id),
-      )
+      .filter((b) => DEMO_IDS.includes(b.id) || BUILTIN_IDS.includes(b.id))
       .map((b) => b.id);
     if (staticIds.length) {
       const next = [...new Set([...hiddenIds, ...staticIds])];
@@ -335,15 +398,55 @@ function App() {
   }
 
   async function open(b: Book) {
+    // 先进入 Reader（懒加载 chunk 期间显示全屏加载态），完整数据随后补全。
     select(b);
-    if (!b.builtin || b.chapters.length) return;
+    let target = b;
+    // 目录轻桩缺少完整元信息/烘焙树时，需要异步拉取独立 chunk 水合；
+    // 水合期间用遮罩锁住 Reader，防止在空桩上触发游玩/保存。
+    const needDemoHydrate =
+      DEMO_IDS.includes(b.id) && (!b.chapters.length || !b.roles.length);
+    const needBuiltinTree = BUILTIN_IDS.includes(b.id) && !b.nodes.length;
+    if (needDemoHydrate || needBuiltinTree) setHydrating(true);
+    try {
+      // 体验书：章节正文、角色、规则、篇章等完整元信息在独立异步 chunk，打开时才加载。
+      // 注意体验书的 Book.nodes 只保存玩家「实际走过」的节点（demoTurn 运行时用
+      // point 回指 chunk 内的固定剧本树），静态 Book 的 nodes 恒为空数组；
+      // 因此水合时必须原样保留本机 nodes/current，绝不能用空数组覆盖游玩进度。
+      if (needDemoHydrate) {
+        const { demos } = await import("./demo");
+        const full = demos.find((d) => d.id === b.id);
+        if (full) {
+          target = {
+            ...full,
+            title: b.title || full.title,
+            nodes: b.nodes,
+            current: b.current || full.current,
+          };
+        }
+      }
+      // 内置书：先按需加载烘焙分支树（独立 chunk），再走本地 TXT 章节读取/解析。
+      if (needBuiltinTree) {
+        const { loadBuiltinBook } = await import("./builtinFull");
+        const full = loadBuiltinBook(b.id);
+        target = {
+          ...full,
+          title: b.title || full.title,
+          chapters: b.chapters,
+          prepared: b.prepared,
+        };
+      }
+      if (target !== b) select(target);
+    } finally {
+      if (needDemoHydrate || needBuiltinTree) setHydrating(false);
+    }
+    if (!target.builtin || target.chapters.length) return;
     await run(async (signal) => {
-      const response = await fetch(b.builtin!);
+      const response = await fetch(target.builtin!);
       if (!response.ok) throw new Error("内置小说文件缺失，请改用导入 TXT。");
       const chapters = parseChapters(await response.text());
       if (signal.aborted) return;
       if (!chapters.length) throw new Error("内置小说没有可读章节。");
-      const loaded = { ...b, chapters, prepared: chapters.length };
+      const loaded = { ...target, chapters, prepared: chapters.length };
       select(loaded);
       await save(loaded);
     });
@@ -423,21 +526,15 @@ function App() {
   const upload = () => txt.current?.click();
   // 书架去重：体验书与内置书始终以静态版本为准，本地存档只用于恢复其游玩进度。
   const shelfBooks: Book[] = [
-    // 普通书与已迁移的内置书直接用本地存档；体验书存档合并回静态剧本以避免重复卡片。
-    ...books.filter((b) => !demos.some((d) => d.id === b.id)),
-    ...demos.map((d) => {
+    // 普通书与已存档的默认书直接用本地存档；未游玩的体验书/内置书只挂轻量目录桩，
+    // 完整剧本在 open() 时动态加载，避免首屏拉入长篇章节与数百节点数据。
+    ...books.filter((b) => !DEMO_IDS.includes(b.id)),
+    ...demoCatalog.map((d) => {
       const saved = books.find((b) => b.id === d.id);
-      // 标题允许玩家重命名；节点与进度以本地存档为准，其余静态字段跟随剧本。
-      return saved
-        ? {
-            ...d,
-            title: saved.title || d.title,
-            nodes: saved.nodes,
-            current: saved.current,
-          }
-        : d;
+      // 标题允许玩家重命名；完整静态字段在打开时与 ./demo 剧本合并。
+      return saved ? { ...saved, arcs: d.arcs, title: saved.title || d.title } : d;
     }),
-    ...builtinBooks.filter((d) => !books.some((b) => b.id === d.id)),
+    ...builtinMetas.filter((d) => !books.some((b) => b.id === d.id)),
   ];
   // 用户在书架管理中移除的默认书通过 localStorage 墓碑隐藏，直到显式恢复。
   const visibleShelf = shelfBooks.filter((b) => !hiddenIds.includes(b.id));
@@ -445,16 +542,21 @@ function App() {
   return (
     <>
       {book ? (
-        <Reader
+        <Suspense
           key={book.id}
-          book={book}
-          {...shared}
-          back={() => select(undefined)}
-          prep={prep}
-          startPrep={startPrep}
-          prepOne={prepOne}
-          stopPrep={stopPrep}
-        />
+          fallback={<RouteLoading label="正在翻开书本…" />}
+        >
+          <Reader
+            book={book}
+            {...shared}
+            hydrating={hydrating}
+            back={() => select(undefined)}
+            prep={prep}
+            startPrep={startPrep}
+            prepOne={prepOne}
+            stopPrep={stopPrep}
+          />
+        </Suspense>
       ) : (
         <Home
           books={visibleShelf}
@@ -474,18 +576,22 @@ function App() {
             setUrlOpen(true);
           }}
           showTutorial={() => setTutorialOpen(true)}
+          theme={appTheme}
+          onThemeChange={changeTheme}
         />
       )}
       {tutorialOpen && <Tutorial onClose={closeTutorial} />}
       {editorOpen && (
-        <Editor
-          onClose={() => setEditorOpen(false)}
-          onSave={async (b) => {
-            await save(b);
-            setEditorOpen(false);
-            setToast(`剧本《${b.title}》已保存到书架`);
-          }}
-        />
+        <Suspense fallback={<RouteLoading label="正在加载剧本编辑器…" />}>
+          <Editor
+            onClose={() => setEditorOpen(false)}
+            onSave={async (b) => {
+              await save(b);
+              setEditorOpen(false);
+              setToast(`剧本《${b.title}》已保存到书架`);
+            }}
+          />
+        </Suspense>
       )}
       {prep && !book && (
         <div className="toast">
@@ -527,7 +633,15 @@ function App() {
           title={studio === "new" ? "自由创作" : "导入 TXT"}
           close={() => setStudio(undefined)}
         >
-          <Studio file={studio === "new" ? undefined : studio} {...shared} />
+          <Suspense
+            fallback={
+              <div className="dialogLoading">
+                <Loader2 className="spin" size={18} /> 正在加载创作工具…
+              </div>
+            }
+          >
+            <Studio file={studio === "new" ? undefined : studio} {...shared} />
+          </Suspense>
         </Dialog>
       )}
       {draft && (
@@ -592,6 +706,15 @@ function App() {
               密钥仅用于当前页面，刷新后需重新输入。请确认地址可信；小说内容会直接发往该服务，需支持浏览器跨域请求。
             </small>
 
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={draft.stream !== false}
+                onChange={(e) => edit({ ...draft, stream: e.target.checked })}
+              />
+              流式输出：等待时实时显示已收到的正文片段（兼容三家协议；服务商不支持时自动回退普通模式）
+            </label>
+
             <div className="settingsGroup">
               <b className="settingsTitle">省钱模式与用量预算</b>
               <label className="row">
@@ -651,23 +774,98 @@ function App() {
                       <span>请求次数</span>
                     </div>
                   </div>
+                  {daily &&
+                    (() => {
+                      const max = Math.max(1, ...daily.map((d) => d.total));
+                      return (
+                        <div
+                          className="usageChart"
+                          aria-label="近 14 天 token 用量"
+                        >
+                          {daily.map((d) => (
+                            <div
+                              className="uCol"
+                              key={d.date}
+                              title={`${d.date} · ${d.total.toLocaleString()} tokens · ${d.requests} 次请求`}
+                            >
+                              <span className="uVal">
+                                {d.total >= 1000
+                                  ? `${(d.total / 1000).toFixed(1)}k`
+                                  : d.total || ""}
+                              </span>
+                              <div className="uTrack">
+                                <i
+                                  className="uBar"
+                                  style={{
+                                    height: `${d.total ? Math.max(4, Math.round((d.total / max) * 100)) : 0}%`,
+                                  }}
+                                />
+                              </div>
+                              <small>{d.label}</small>
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })()}
+                  {byBook && byBook.length > 0 && (
+                    <div className="usageBooks">
+                      {byBook.slice(0, 5).map((row) => {
+                        const title = row.bookId
+                          ? books.find((x) => x.id === row.bookId)?.title
+                          : "非书籍请求（测试 / 原创）";
+                        const max = byBook[0]?.total || 1;
+                        return (
+                          <div className="uBookRow" key={row.bookId || "none"}>
+                            <div className="uBookTop">
+                              <b title={title ?? row.bookId}>
+                                {title ?? "已删除或未知书籍"}
+                              </b>
+                              <span>
+                                {row.total.toLocaleString()} · {row.requests} 次
+                              </span>
+                            </div>
+                            <div className="uBookTrack">
+                              <i
+                                style={{
+                                  width: `${Math.max(3, Math.round((row.total / max) * 100))}%`,
+                                }}
+                              />
+                            </div>
+                            {!title && row.bookId && (
+                              <small className="muted uBookId">
+                                {row.bookId.slice(0, 16)}
+                              </small>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                   <small className="muted">
                     分类请求：游玩 {usage.byKind.turn} · 解析{" "}
                     {usage.byKind.prepare} · 创作 {usage.byKind.create} · 测试{" "}
                     {usage.byKind.test}（用量取自服务商响应，部分服务商不返回则记
                     0；统计仅存本机）
                   </small>
-                  <button
-                    type="button"
-                    className="ghost"
-                    onClick={() =>
-                      void clearUsage().then(async () =>
-                        setUsage(await getUsageSummary()),
-                      )
-                    }
-                  >
-                    清空用量统计
-                  </button>
+                  <div className="row usageActions">
+                    <button
+                      type="button"
+                      className="ghost"
+                      disabled={!usage.requests}
+                      onClick={() => void exportUsageCsv()}
+                    >
+                      <Download size={15} /> 导出 CSV
+                    </button>
+                    <button
+                      type="button"
+                      className="ghost danger"
+                      onClick={() =>
+                        void clearUsage().then(() => void refreshUsage())
+                      }
+                    >
+                      <Trash2 size={15} /> 清空用量统计
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -722,8 +920,7 @@ function App() {
             <ul className="delList">
               {confirmDel.map((b) => {
                 const isDefault =
-                  demos.some((d) => d.id === b.id) ||
-                  builtinBooks.some((d) => d.id === b.id);
+                  DEMO_IDS.includes(b.id) || BUILTIN_IDS.includes(b.id);
                 return (
                   <li key={b.id}>
                     <b>《{b.title}》</b>
@@ -835,6 +1032,9 @@ function App() {
     </>
   );
 }
+// 与 index.html 内联引导脚本双保险：同步 <html data-app-theme> 与 theme-color。
+applyTheme(loadTheme());
+
 createRoot(document.getElementById("root")!).render(
   <ErrorBoundary>
     <App />

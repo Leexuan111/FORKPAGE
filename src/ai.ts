@@ -1,6 +1,12 @@
 import { z } from "zod";
 import type { Book, Chapter, Config, Rule, Step, Turn } from "./types";
 import { assertBudget, recordUsage, type UsageMeta } from "./usage";
+import {
+  accumulate,
+  createStreamState,
+  extractPartialString,
+  splitSse,
+} from "./stream";
 
 const text = z.string().trim().min(1);
 const integer = z.number().int().safe().nonnegative();
@@ -22,6 +28,65 @@ function extractUsage(data: unknown): {
   return { prompt, completion, total };
 }
 
+function httpErrorMessage(status: number, raw: string): string {
+  const reason =
+    status === 401 || status === 403
+      ? "鉴权失败，请检查密钥和权限"
+      : status === 402 || status === 429 || /quota|balance|额度/i.test(raw)
+        ? "额度不足或请求过频"
+        : /model|模型/i.test(raw)
+          ? "请检查模型 ID 和模型支持的参数"
+          : status === 404
+            ? "请检查 API 地址和完整 URL 开关"
+            : "请求失败，请检查协议或服务状态";
+  return `${reason}（HTTP ${status}）`;
+}
+
+/** 从非流式 JSON 响应中提取正文文本。 */
+function extractResultText(
+  format: Config["format"],
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  data: any,
+): string | undefined {
+  const choice = data?.choices?.[0];
+  const blocks =
+    format === "Anthropic"
+      ? data?.content
+      : data?.output?.flatMap(
+          (item: { content?: unknown[] }) => item.content ?? [],
+        );
+  return format === "Chat"
+    ? choice?.message?.content
+    : (blocks
+        ?.filter(
+          (b: { type: string }) =>
+            b.type === (format === "Anthropic" ? "text" : "output_text"),
+        )
+        .map((b: { text: string }) => b.text)
+        .join("") ?? data?.output_text);
+}
+
+/** 非流式 JSON 或流式终止原因是否表示输出被长度上限截断。 */
+function isTruncated(
+  format: Config["format"],
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  data: any,
+  streamStopReason?: string,
+): boolean {
+  if (
+    streamStopReason === "length" ||
+    streamStopReason === "max_tokens" ||
+    streamStopReason === "max_output_tokens" ||
+    streamStopReason === "incomplete"
+  )
+    return true;
+  return !!(
+    data?.choices?.[0]?.finish_reason === "length" ||
+    data?.stop_reason === "max_tokens" ||
+    data?.status === "incomplete"
+  );
+}
+
 async function request(
   config: Config,
   instructions: string,
@@ -30,9 +95,11 @@ async function request(
   limit: number,
   jsonMode = false,
   meta?: UsageMeta,
+  onText?: (fullText: string) => void,
 ) {
   signal.throwIfAborted();
   const { format, full } = config;
+  const useStream = config.stream !== false;
   const key = config.key.trim(),
     model = config.model.trim();
   if (!key || !model) throw new Error("请填写模型 ID 和 API Key");
@@ -54,7 +121,7 @@ async function request(
     "Content-Type": "application/json",
   };
   const user = { role: "user", content: input };
-  const common = { model, stream: false };
+  const common = { model, stream: useStream };
   let body;
   if (format === "Anthropic") {
     Object.assign(headers, {
@@ -89,67 +156,132 @@ async function request(
             /(^|\.)moonshot\.(cn|ai)$/i.test(base.hostname)
               ? { response_format: { type: "json_object" } }
               : {}),
+            // 流式时要求末块携带 token 用量（OpenAI 兼容协议）。
+            ...(useStream
+              ? { stream_options: { include_usage: true } }
+              : {}),
           };
   }
-  const timeout = AbortSignal.timeout(180000);
-  const combined = AbortSignal.any([signal, timeout]);
+  const record = (usage: ReturnType<typeof extractUsage>) => {
+    if (usage && meta)
+      recordUsage({ ...usage, model, kind: meta.kind, bookId: meta.bookId });
+  };
+  let timeoutSignal: AbortSignal | undefined;
   try {
+    // 非流式：维持固定 180 秒总超时。
+    if (!useStream) {
+      const timeout = AbortSignal.timeout(180000);
+      timeoutSignal = timeout;
+      const combined = AbortSignal.any([signal, timeout]);
+      const response = await fetch(full ? url : base.href, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+        signal: combined,
+        redirect: "error",
+      });
+      const raw = await response.text();
+      combined.throwIfAborted();
+      if (!response.ok) throw new Error(httpErrorMessage(response.status, raw));
+      const data = JSON.parse(raw);
+      if (isTruncated(format, data))
+        throw new Error("模型输出被截断，请减少生成篇幅");
+      const result = extractResultText(format, data);
+      if (typeof result !== "string" || !result.trim())
+        throw new Error("未收到有效文本，请核对 API 协议和模型");
+      record(extractUsage(data));
+      return result.trim();
+    }
+
+    // 流式：外部 signal 控制取消；读取阶段用 60 秒空闲看门狗（每收到一块就重置）。
     const response = await fetch(full ? url : base.href, {
       method: "POST",
       headers,
       body: JSON.stringify(body),
-      signal: combined,
+      signal,
       redirect: "error",
     });
-    const raw = await response.text();
-    combined.throwIfAborted();
     if (!response.ok) {
-      const status = response.status;
-      const reason =
-        status === 401 || status === 403
-          ? "鉴权失败，请检查密钥和权限"
-          : status === 402 || status === 429 || /quota|balance|额度/i.test(raw)
-            ? "额度不足或请求过频"
-            : /model|模型/i.test(raw)
-              ? "请检查模型 ID 和模型支持的参数"
-              : status === 404
-                ? "请检查 API 地址和完整 URL 开关"
-                : "请求失败，请检查协议或服务状态";
-      throw new Error(`${reason}（HTTP ${status}）`);
+      const raw = await response.text();
+      signal.throwIfAborted();
+      throw new Error(httpErrorMessage(response.status, raw));
     }
-    const data = JSON.parse(raw);
-    const choice = data?.choices?.[0];
-    if (
-      choice?.finish_reason === "length" ||
-      data?.stop_reason === "max_tokens" ||
-      data?.status === "incomplete"
-    )
+    const contentType = response.headers.get("content-type") ?? "";
+    // 部分兼容服务会忽略 stream 字段直接回单个 JSON：自动回退普通解析路径。
+    if (!response.body || contentType.includes("application/json")) {
+      const raw = await response.text();
+      signal.throwIfAborted();
+      const data = JSON.parse(raw);
+      if (isTruncated(format, data))
+        throw new Error("模型输出被截断，请减少生成篇幅");
+      const result = extractResultText(format, data);
+      if (typeof result !== "string" || !result.trim())
+        throw new Error("未收到有效文本，请核对 API 协议和模型");
+      record(extractUsage(data));
+      return result.trim();
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    const state = createStreamState();
+    let buffer = "";
+    let lastEmit = 0;
+    const emit = (force = false) => {
+      if (!onText) return;
+      const now = Date.now();
+      if (force || now - lastEmit >= 120) {
+        lastEmit = now;
+        onText(state.text);
+      }
+    };
+    const readChunk = (): Promise<ReadableStreamReadResult<Uint8Array>> =>
+      new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          reader.cancel().catch(() => {});
+          reject(new Error("模型数据流中断：超过 60 秒没有收到新内容"));
+        }, 60000);
+        reader.read().then(
+          (r) => {
+            clearTimeout(timer);
+            resolve(r);
+          },
+          (e) => {
+            clearTimeout(timer);
+            reject(e);
+          },
+        );
+      });
+
+    for (;;) {
+      const { done, value } = await readChunk();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const framed = splitSse(buffer);
+      buffer = framed.rest;
+      for (const ev of framed.events) accumulate(format, ev, state);
+      if (state.error) throw new Error(state.error);
+      if (state.text) emit();
+      if (state.done) break;
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+      const tail = splitSse(`${buffer}\n\n`);
+      for (const ev of tail.events) accumulate(format, ev, state);
+      if (state.error) throw new Error(state.error);
+    }
+    signal.throwIfAborted();
+    if (isTruncated(format, null, state.stopReason))
       throw new Error("模型输出被截断，请减少生成篇幅");
-    const blocks =
-      format === "Anthropic"
-        ? data?.content
-        : data?.output?.flatMap(
-            (item: { content?: unknown[] }) => item.content ?? [],
-          );
-    const result =
-      format === "Chat"
-        ? choice?.message?.content
-        : (blocks
-            ?.filter(
-              (b: { type: string }) =>
-                b.type === (format === "Anthropic" ? "text" : "output_text"),
-            )
-            .map((b: { text: string }) => b.text)
-            .join("") ?? data?.output_text);
-    if (typeof result !== "string" || !result.trim())
-      throw new Error("未收到有效文本，请核对 API 协议和模型");
-    const usage = extractUsage(data);
-    if (usage && meta)
-      recordUsage({ ...usage, model, kind: meta.kind, bookId: meta.bookId });
-    return result.trim();
+    if (!state.text.trim())
+      throw new Error(
+        "未收到有效文本，请核对 API 协议和模型，或在设置中关闭流式输出",
+      );
+    if (state.usage) record(state.usage);
+    emit(true);
+    return state.text.trim();
   } catch (error) {
     signal.throwIfAborted();
-    if (timeout.aborted) throw new Error("模型请求超时");
+    if (timeoutSignal?.aborted) throw new Error("模型请求超时（180 秒）");
     if (error instanceof SyntaxError)
       throw new Error("服务返回的不是 JSON，请检查 API 地址");
     if (error instanceof TypeError)
@@ -172,6 +304,7 @@ async function generate<T>(
   schema: z.ZodType<T>,
   limit = 4096,
   meta?: UsageMeta,
+  onPartial?: (fragment: string, receivedChars: number) => void,
 ): Promise<T> {
   const input = JSON.stringify(data);
   let feedback = "";
@@ -184,6 +317,13 @@ async function generate<T>(
       limit,
       true,
       meta,
+      onPartial
+        ? (full) => {
+            // 权威结果仍以完整 JSON 的 zod 校验为准；这里仅做尽力预览。
+            const fragment = extractPartialString(full, "scene");
+            if (fragment) onPartial(fragment, full.length);
+          }
+        : undefined,
     );
     try {
       return schema.parse(
@@ -311,6 +451,9 @@ export async function turn(
   parent: Step | undefined,
   action: string,
   signal: AbortSignal,
+  handlers?: {
+    onPartial?: (sceneFragment: string, receivedChars: number) => void;
+  },
 ): Promise<Turn> {
   const chapterArc = book.arcs[arc];
   const playing = parent?.end === "play";
@@ -436,5 +579,6 @@ export async function turn(
     schema,
     economy ? 4096 : 8192,
     { kind: "turn", bookId: book.id },
+    handlers?.onPartial,
   );
 }

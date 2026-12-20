@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 540" fill="none">
+  <defs>
+    <pattern id="cGrid" width="26" height="26" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="2.2" fill="#1b1714" opacity=".16"/>
+    </pattern>
+    <path id="cSpark" d="M0-20 4.5-4.5 20 0 4.5 4.5 0 20 -4.5 4.5 -20 0 -4.5 -4.5Z"/>
+  </defs>
+
+  <!-- 底部点阵 -->
+  <rect x="56" y="330" width="648" height="182" rx="18" fill="url(#cGrid)"/>
+
+  <!-- 四周点缀 -->
+  <use href="#cSpark" transform="translate(108 118) scale(.85)" fill="#0e7c86"/>
+  <use href="#cSpark" transform="translate(672 66) scale(.9)" fill="#1b1714"/>
+  <path d="M86 392h20M96 382v20" stroke="#1b1714" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="700" cy="392" r="7" fill="#e9b44c" stroke="#1b1714" stroke-width="4"/>
+
+  <!-- 左侧悬浮节点 -->
+  <path d="M154 292 L186 262" stroke="#1b1714" stroke-width="5" stroke-dasharray="8 9" stroke-linecap="round" opacity=".6"/>
+  <circle cx="128" cy="300" r="27" fill="#fff8e7" stroke="#1b1714" stroke-width="7"/>
+  <path d="M116 300h24M116 292h18M116 308h14" stroke="#1b1714" stroke-width="4.5" stroke-linecap="round" opacity=".6"/>
+
+  <!-- 右上悬浮方块 -->
+  <path d="M570 168 L602 156" stroke="#1b1714" stroke-width="5" stroke-dasharray="8 9" stroke-linecap="round" opacity=".6"/>
+  <rect x="604" y="124" width="58" height="58" rx="15" fill="#e9b44c" stroke="#1b1714" stroke-width="7"/>
+  <use href="#cSpark" transform="translate(633 153) scale(.62)" fill="#1b1714"/>
+
+  <!-- 右下悬浮胶囊 -->
+  <path d="M568 292 L606 306" stroke="#1b1714" stroke-width="5" stroke-dasharray="8 9" stroke-linecap="round" opacity=".6"/>
+  <rect x="606" y="282" width="100" height="58" rx="17" fill="#0e7c86" stroke="#1b1714" stroke-width="7"/>
+  <path d="M626 302h44M626 319h30" stroke="#fff8e7" stroke-width="5" stroke-linecap="round" opacity=".85"/>
+
+  <!-- 左侧分叉选择徽章 -->
+  <path d="M88 240 L110 274" stroke="#1b1714" stroke-width="5" stroke-dasharray="8 9" stroke-linecap="round" opacity=".6"/>
+  <circle cx="74" cy="214" r="27" fill="#fffdf7" stroke="#1b1714" stroke-width="7"/>
+  <path d="M74 228 L74 211 M74 211 L61 199 M74 211 L88 199" stroke="#1b1714" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="60" cy="197" r="5" fill="#0e7c86" stroke="#1b1714" stroke-width="3"/>
+  <circle cx="90" cy="197" r="5" fill="#e9b44c" stroke="#1b1714" stroke-width="3"/>
+  <use href="#cSpark" transform="translate(52 176) scale(.4)" fill="#e9b44c"/>
+
+  <!-- 右侧命运骰子 -->
+  <path d="M568 224 L632 230" stroke="#1b1714" stroke-width="5" stroke-dasharray="8 9" stroke-linecap="round" opacity=".6"/>
+  <g transform="rotate(10 660 232)">
+    <rect x="636" y="208" width="48" height="48" rx="12" fill="#fffdf7" stroke="#1b1714" stroke-width="6.5"/>
+    <circle cx="650" cy="222" r="4.2" fill="#1b1714"/>
+    <circle cx="670" cy="222" r="4.2" fill="#0e7c86"/>
+    <circle cx="660" cy="232" r="4.2" fill="#1b1714"/>
+    <circle cx="650" cy="242" r="4.2" fill="#e9b44c"/>
+    <circle cx="670" cy="242" r="4.2" fill="#1b1714"/>
+  </g>
+
+  <!-- 左上纸飞机 -->
+  <g transform="translate(148 40) rotate(-12) scale(.92)">
+    <path d="M2 17 L36 4 L23 36 L15 23 Z" fill="#fffdf7" stroke="#1b1714" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M15 23 L36 4" stroke="#1b1714" stroke-width="4" stroke-linecap="round"/>
+  </g>
+
+  <!-- 左下漂浮书页 -->
+  <g transform="rotate(-12 108 452)">
+    <rect x="88" y="430" width="40" height="48" rx="6" fill="#fffdf7" stroke="#1b1714" stroke-width="5.5"/>
+    <path d="M97 446h22M97 457h22M97 468h14" stroke="#1b1714" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+  </g>
+  <circle cx="74" cy="340" r="6" fill="#0e7c86" stroke="#1b1714" stroke-width="3.5"/>
+  <use href="#cSpark" transform="translate(668 455) scale(.55)" fill="#0e7c86"/>
+  <circle cx="636" cy="474" r="6" fill="#e9b44c" stroke="#1b1714" stroke-width="3.5"/>
+
+  <!-- 图谱窗口：硬阴影 -->
+  <rect x="198" y="80" width="388" height="268" rx="20" fill="#1b1714"/>
+  <rect x="182" y="64" width="388" height="268" rx="20" fill="#fffdf7" stroke="#1b1714" stroke-width="7"/>
+  <!-- 窗口栏 -->
+  <circle cx="214" cy="97" r="7.5" fill="#0e7c86"/>
+  <circle cx="239" cy="97" r="7.5" fill="#e9b44c"/>
+  <circle cx="264" cy="97" r="7.5" fill="#247c99"/>
+  <rect x="292" y="89" width="122" height="15" rx="7.5" fill="#e8e2d2"/>
+  <path d="M196 122h360" stroke="#1b1714" stroke-width="4" opacity=".18"/>
+
+  <!-- 图谱边 -->
+  <g stroke="#1b1714" stroke-width="6" stroke-linecap="round">
+    <path d="M252 172 L334 162"/>
+    <path d="M386 168 L466 184"/>
+    <path d="M250 190 L264 240"/>
+    <path d="M286 262 L358 266"/>
+    <path d="M412 268 L480 268"/>
+    <path d="M488 206 L496 248"/>
+  </g>
+  <path d="M282 250 C310 258 330 262 352 264" stroke="#1b1714" stroke-width="5" stroke-dasharray="9 10" stroke-linecap="round" fill="none" opacity=".55"/>
+
+  <!-- 当前节点呼吸环 -->
+  <circle cx="360" cy="160" r="36" stroke="#0e7c86" stroke-width="4" opacity=".35"/>
+  <circle cx="360" cy="160" r="48" stroke="#0e7c86" stroke-width="3" opacity=".18"/>
+
+  <!-- 图谱节点 -->
+  <circle cx="250" cy="172" r="20" fill="#fff8e7" stroke="#1b1714" stroke-width="6"/>
+  <path d="M242 172h16M242 166h11M242 178h9" stroke="#1b1714" stroke-width="3.6" stroke-linecap="round" opacity=".6"/>
+  <circle cx="360" cy="160" r="26" fill="#0e7c86" stroke="#1b1714" stroke-width="7"/>
+  <use href="#cSpark" transform="translate(360 160) scale(.55)" fill="#fff8e7"/>
+  <circle cx="486" cy="186" r="18" fill="#fff8e7" stroke="#1b1714" stroke-width="6"/>
+  <circle cx="486" cy="186" r="5" fill="#247c99"/>
+  <circle cx="268" cy="262" r="18" fill="#fff8e7" stroke="#1b1714" stroke-width="6"/>
+  <circle cx="268" cy="262" r="5" fill="#e9b44c"/>
+  <circle cx="386" cy="268" r="22" fill="#1b1714" stroke="#1b1714" stroke-width="6"/>
+  <circle cx="380" cy="263" r="4.5" fill="#fff8e7"/>
+  <circle cx="393" cy="272" r="4.5" fill="#0e7c86"/>
+  <circle cx="498" cy="268" r="16" fill="#fff8e7" stroke="#1b1714" stroke-width="6"/>
+  <path d="M492 268l4.5 4.5 8.5-9" stroke="#1b1714" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- 鼠标指针 -->
+  <path d="M398 182 L398 216 L407 208 L414 222 L422 218 L415 204 L427 204 Z" fill="#fff" stroke="#1b1714" stroke-width="4.5" stroke-linejoin="round"/>
+
+  <!-- 等距书台 -->
+  <ellipse cx="380" cy="498" rx="252" ry="16" fill="#1b1714" opacity=".18"/>
+  <path d="M148 426 L380 480 L380 503 L148 449 Z" fill="#e3d6b6" stroke="#1b1714" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M612 426 L380 480 L380 503 L612 449 Z" fill="#d3c29a" stroke="#1b1714" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M380 372 L612 426 L380 480 L148 426 Z" fill="#fff8e7" stroke="#1b1714" stroke-width="7" stroke-linejoin="round"/>
+  <!-- 台面小书 -->
+  <path d="M380 404 Q342 388 300 400 L300 432 Q342 420 380 438 Q418 420 460 432 L460 400 Q418 388 380 404 Z" fill="#0e7c86" stroke="#1b1714" stroke-width="5.5" stroke-linejoin="round"/>
+  <path d="M380 404 L380 438" stroke="#1b1714" stroke-width="4.5"/>
+  <path d="M316 408 Q344 400 368 408M316 420 Q344 412 368 420M444 408 Q416 400 392 408M444 420 Q416 412 392 420" stroke="#fff8e7" stroke-width="3.6" stroke-linecap="round" opacity=".8"/>
+  <!-- 书签丝带 -->
+  <path d="M450 403 L470 394 L470 425 L450 433 Z" fill="#e9b44c" stroke="#1b1714" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M460 400 L460 428" stroke="#1b1714" stroke-width="3" opacity=".45"/>
+  <!-- 台面两侧选择卡片 -->
+  <g transform="rotate(-13 232 428)">
+    <rect x="204" y="410" width="56" height="36" rx="8" fill="#fffdf7" stroke="#1b1714" stroke-width="5.5"/>
+    <circle cx="218" cy="428" r="5" fill="#0e7c86"/>
+    <path d="M229 423h22M229 433h15" stroke="#1b1714" stroke-width="3.8" stroke-linecap="round" opacity=".6"/>
+  </g>
+  <g transform="rotate(13 528 428)">
+    <rect x="500" y="410" width="56" height="36" rx="8" fill="#fffdf7" stroke="#1b1714" stroke-width="5.5"/>
+    <circle cx="514" cy="428" r="5" fill="#e9b44c" stroke="#1b1714" stroke-width="2.5"/>
+    <path d="M525 423h22M525 433h15" stroke="#1b1714" stroke-width="3.8" stroke-linecap="round" opacity=".6"/>
+  </g>
+</svg>

@@ -1,6 +1,16 @@
 /* 岔页 FORKPAGE 离线外壳：只缓存同源静态资源，绝不拦截跨域模型 API。 */
-const CACHE = "forkpage-shell-v1";
-const CORE = ["/", "/index.html", "/manifest.webmanifest", "/story.svg"];
+const CACHE = "forkpage-shell-v2";
+const CORE = [
+  "/",
+  "/index.html",
+  "/manifest.webmanifest",
+  "/story.svg",
+  "/story-celadon.svg",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/icon-maskable-512.png",
+  "/apple-touch-icon.png",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

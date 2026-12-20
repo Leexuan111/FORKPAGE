@@ -97,3 +97,124 @@ export async function getBookUsage(bookId: string): Promise<number> {
 export async function clearUsage(): Promise<void> {
   await usageTable.clear();
 }
+
+export type DailyUsage = {
+  /** 本地自然日 YYYY-MM-DD */
+  date: string;
+  /** 展示用 M/D */
+  label: string;
+  total: number;
+  requests: number;
+};
+
+const dayKey = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+    d.getDate(),
+  ).padStart(2, "0")}`;
+
+/** 最近 days 个自然日（含今天）的用量，零消费日补零，保证图表柱数固定。 */
+export async function getUsageDaily(days = 14): Promise<DailyUsage[]> {
+  const todayStart = startOfToday();
+  const start = todayStart - (days - 1) * 86400000;
+  const buckets = new Map<string, DailyUsage>();
+  for (let i = 0; i < days; i++) {
+    const d = new Date(start + i * 86400000);
+    const date = dayKey(d);
+    buckets.set(date, {
+      date,
+      label: `${d.getMonth() + 1}/${d.getDate()}`,
+      total: 0,
+      requests: 0,
+    });
+  }
+  try {
+    const rows = await usageTable.where("ts").aboveOrEqual(start).toArray();
+    for (const r of rows) {
+      const bucket = buckets.get(dayKey(new Date(r.ts)));
+      if (bucket) {
+        bucket.total += r.total || 0;
+        bucket.requests += 1;
+      }
+    }
+  } catch {
+    /* 返回零填充序列 */
+  }
+  return [...buckets.values()];
+}
+
+export type BookUsageRow = {
+  /** 空字符串表示无书籍归属（测试连接/原创等） */
+  bookId: string;
+  total: number;
+  requests: number;
+};
+
+/** 按书籍聚合 token 与请求数，按 total 倒序。 */
+export async function getUsageByBook(): Promise<BookUsageRow[]> {
+  const map = new Map<string, BookUsageRow>();
+  try {
+    const rows = await usageTable.toArray();
+    for (const r of rows) {
+      const key = r.bookId ?? "";
+      const row = map.get(key) ?? { bookId: key, total: 0, requests: 0 };
+      row.total += r.total || 0;
+      row.requests += 1;
+      map.set(key, row);
+    }
+  } catch {
+    return [];
+  }
+  return [...map.values()].sort((a, b) => b.total - a.total);
+}
+
+export async function getAllUsage() {
+  try {
+    return await usageTable.orderBy("ts").toArray();
+  } catch {
+    return [];
+  }
+}
+
+const KIND_LABEL: Record<UsageKind, string> = {
+  turn: "游玩",
+  prepare: "解析",
+  create: "创作",
+  test: "测试",
+};
+
+function csvCell(value: unknown): string {
+  const s = value === undefined || value === null ? "" : String(value);
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** 构造带 BOM 的 UTF-8 CSV（Excel 直接打开中文不乱码）。 */
+export function buildUsageCsv(
+  rows: ReadonlyArray<Omit<UsageRecord, "id"> & { id?: number }>,
+): string {
+  const header = [
+    "时间(ISO)",
+    "类型",
+    "模型",
+    "输入tokens",
+    "输出tokens",
+    "合计tokens",
+    "书籍ID",
+  ];
+  const lines = [header.join(",")];
+  for (const r of rows) {
+    lines.push(
+      [
+        new Date(r.ts).toISOString(),
+        KIND_LABEL[r.kind] ?? r.kind,
+        r.model,
+        r.prompt,
+        r.completion,
+        r.total,
+        r.bookId ?? "",
+      ]
+        .map(csvCell)
+        .join(","),
+    );
+  }
+  return `\uFEFF${lines.join("\r\n")}`;
+}

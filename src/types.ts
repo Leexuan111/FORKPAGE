@@ -10,6 +10,8 @@ export type Config = {
   cheapModel?: string;
   /** 本机每日 token 软上限（按自然日，0/空为不限）；达到后阻止新请求 */
   dailyTokenLimit?: number;
+  /** 流式输出开关，缺省视为开启；服务商不返回 SSE 时自动回退普通 JSON */
+  stream?: boolean;
 };
 export type Chapter = { title: string; text: string };
 export type Arc = { title: string; start: number; summary: string }; // start 为从零开始的章节索引

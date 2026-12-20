@@ -12,12 +12,15 @@
 //
 // 覆盖：书架回归（工具按钮仅管理模式可见）、设置面板省钱区、可视化编辑器最小示例
 // 保存→零 API 游玩→键盘选择→结局图鉴、选项固化后回退重选不新增节点、阅读主题、
-// 天明入口回归。
+// 天明入口回归、青瓷主题切换与刷新持久（s8）、全文搜索与分支图谱（s9）、
+// 流式开关与用量图表/CSV 入口（s10）。
 
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.E2E_PORT || 9340);
@@ -33,7 +36,6 @@ const OWN_SERVER = !process.env.E2E_URL;
 const BASE_URL = process.env.E2E_URL || "http://127.0.0.1:5199/";
 mkdirSync(SHOT_DIR, { recursive: true });
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const report = { baseUrl: BASE_URL, steps: {}, consoleErrors: [], shots: [] };
 
 let viteProc = null;
@@ -228,7 +230,7 @@ async function startChrome() {
 async function main() {
   try {
   if (OWN_SERVER) await startVite();
-  const { evFn, shot, run } = await startChrome();
+  const { ev, evFn, shot, run } = await startChrome();
 
   // S0a 首次进入：使用教程自动弹窗，内容完整，目录可跳转。
   await run("s0a_tutorial_auto_open", () =>
@@ -528,12 +530,20 @@ async function main() {
         await sleep(120);
       }
       await sleep(200);
-      // 体验书首次打开可能停在「篇章」页，需要先进入剧情。
+      // 体验书首次打开先挂目录轻桩再异步水合：轮询等真正的「开始游玩」按钮出现，
+      // 水合遮罩（.hydrateGate）存在期间点击会被拦截。
       if (!document.querySelector(".option")) {
-        const startBtn = [...document.querySelectorAll(".infoView button")].find((b) =>
-          /开始游玩|开始故事|预制主线起点|开始一条新路线/.test(b.innerText),
-        );
-        startBtn?.click();
+        for (let i = 0; i < 80; i++) {
+          const startBtn = [...document.querySelectorAll(".infoView button")].find((b) =>
+            /开始游玩|开始故事|预制主线起点|开始一条新路线/.test(b.innerText),
+          );
+          if (startBtn) {
+            startBtn.click();
+            break;
+          }
+          if (document.querySelector(".option")) break;
+          await sleep(120);
+        }
       }
       for (let i = 0; i < 80; i++) {
         if (document.querySelectorAll(".option").length >= 2) break;
@@ -617,6 +627,358 @@ async function main() {
     }),
   );
   await shot("07-tianming");
+
+  // S8 应用主题：切青瓷书灯 → dataset/localStorage/主视觉同步；
+  // 刷新后主题持久且教程不再自动弹；最后切回经典绯红默认。
+  await run("s8_theme_celadon_preview", async () => {
+    const switched = await evFn(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      document.querySelector('.rhead button[aria-label="返回书架"]')?.click();
+      for (let i = 0; i < 50; i++) {
+        if (document.querySelector("header .themePick select")) break;
+        await sleep(100);
+      }
+      const select = document.querySelector("header .themePick select");
+      if (!select) return { error: "主页头部缺少主题选择器" };
+      const setter = Object.getOwnPropertyDescriptor(
+        window.HTMLSelectElement.prototype,
+        "value",
+      ).set;
+      setter.call(select, "celadon");
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      for (let i = 0; i < 30; i++) {
+        if (document.documentElement.dataset.appTheme === "celadon") break;
+        await sleep(80);
+      }
+      // 按钮/阴影有 0.16s 的颜色过渡，等过渡结束再让步骤外截图，避免抓到半红半青的中间帧。
+      await sleep(480);
+      return {
+        dataset: document.documentElement.dataset.appTheme,
+        stored: localStorage.getItem("fork-app-theme"),
+        art: document.querySelector("img.art")?.getAttribute("src") || null,
+        options: [...select.options].map((o) => o.value),
+      };
+    });
+    if (switched?.error) return switched;
+    await shot("10-theme-celadon");
+
+    // 延迟触发刷新，避免 evaluate 因执行上下文销毁而 reject。
+    await ev("setTimeout(() => location.reload(), 80)");
+    await sleep(5200);
+
+    const afterReload = await evFn(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      for (let i = 0; i < 60; i++) {
+        if (document.querySelector("header .themePick select")) break;
+        await sleep(120);
+      }
+      return {
+        dataset: document.documentElement.dataset.appTheme,
+        stored: localStorage.getItem("fork-app-theme"),
+        art: document.querySelector("img.art")?.getAttribute("src") || null,
+        tutorialAutoOpened: !!document.querySelector(".tutorialPanel"),
+        selectValue: document.querySelector("header .themePick select")?.value,
+      };
+    });
+    if (afterReload?.error) return afterReload;
+
+    const backToFork = await evFn(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const select = document.querySelector("header .themePick select");
+      const setter = Object.getOwnPropertyDescriptor(
+        window.HTMLSelectElement.prototype,
+        "value",
+      ).set;
+      setter.call(select, "fork");
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      for (let i = 0; i < 30; i++) {
+        if (document.documentElement.dataset.appTheme === "fork") break;
+        await sleep(80);
+      }
+      return {
+        dataset: document.documentElement.dataset.appTheme,
+        stored: localStorage.getItem("fork-app-theme"),
+        art: document.querySelector("img.art")?.getAttribute("src") || null,
+      };
+    });
+
+    const ok =
+      switched.dataset === "celadon" &&
+      switched.stored === "celadon" &&
+      switched.art?.includes("story-celadon.svg") &&
+      afterReload.dataset === "celadon" &&
+      afterReload.stored === "celadon" &&
+      afterReload.art?.includes("story-celadon.svg") &&
+      afterReload.tutorialAutoOpened === false &&
+      backToFork.dataset === "fork" &&
+      backToFork.art?.includes("story.svg");
+    if (!ok)
+      return {
+        error: "主题切换 / 刷新持久 / 教程不自动弹 / 切回绯红 断言失败",
+        switched,
+        afterReload,
+        backToFork,
+      };
+    return { switched, afterReload, backToFork };
+  });
+
+  // S9 全文搜索 + 分支图谱：用当前场景中的中文词反查节点，
+  // 点节点结果回到剧情；图谱渲染全部节点圆点，浮卡可跳回节点。
+  await run("s9_search_and_graph", () =>
+    evFn(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const openDemo = () => {
+        const card = [...document.querySelectorAll(".shelf .book")].find((c) =>
+          c.querySelector("h3")?.textContent.includes("零点回程"),
+        );
+        if (!card) return false;
+        card.querySelector(".bookMain").click();
+        return true;
+      };
+      if (!document.querySelector(".rtabs")) openDemo();
+      for (let i = 0; i < 80; i++) {
+        if (document.querySelector(".rtabs")) break;
+        await sleep(120);
+      }
+      // 先到剧情页取一个必定属于已加载节点的中文二字词。
+      [...document.querySelectorAll(".rtabs button")]
+        .find((b) => b.innerText.includes("剧情"))
+        ?.click();
+      await sleep(400);
+      let sceneText = document.querySelector(".scene")?.textContent || "";
+      if (!sceneText) {
+        // 可能停在选项/结局页，尝试点第一个选项推进出场景。
+        document.querySelector(".option")?.click();
+        for (let i = 0; i < 60; i++) {
+          sceneText = document.querySelector(".scene")?.textContent || "";
+          if (sceneText) break;
+          await sleep(120);
+        }
+      }
+      const cjkRuns = sceneText.match(/[一-鿿]{4,}/g) || [];
+      const run = cjkRuns.find((r) => r.length >= 4) || "";
+      const keyword = run.slice(1, 3);
+      if (!keyword) return { error: "无法从当前场景提取搜索关键词", sceneText: sceneText.slice(0, 80) };
+
+      // 搜索 tab
+      [...document.querySelectorAll(".rtabs button")]
+        .find((b) => b.innerText.includes("搜索"))
+        .click();
+      await sleep(300);
+      const input = document.querySelector(".searchBox input");
+      if (!input) return { error: "搜索视图未挂载" };
+      const setter = Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        "value",
+      ).set;
+      setter.call(input, keyword);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await sleep(500);
+      const hitCount = document.querySelectorAll(".searchView .hit").length;
+      const markCount = document.querySelectorAll(".searchView mark").length;
+      const nodeHitCount = document.querySelectorAll(
+        ".searchView .hit .hitIcon.node",
+      ).length;
+      if (hitCount < 1 || markCount < 1 || nodeHitCount < 1)
+        return { error: "搜索未命中当前节点", keyword, hitCount, markCount, nodeHitCount };
+
+      // 点第一条节点结果 → 回到剧情页
+      const nodeHit = [...document.querySelectorAll(".searchView .hit")].find((h) =>
+        h.querySelector(".hitIcon.node"),
+      );
+      nodeHit.click();
+      for (let i = 0; i < 40; i++) {
+        if (!document.querySelector(".searchView")) break;
+        await sleep(100);
+      }
+      await sleep(300);
+      const backToPlay =
+        !document.querySelector(".searchView") &&
+        !!document.querySelector(".scene, .option, .ending");
+
+      // 体验书的 Book.nodes 只保存玩家实际走过的节点（固定剧本树在 demo chunk 内，
+      // 运行时以 point 回指），s6 只走出「根 → 首选项子节点」两个节点。
+      // 这里再人为长出一条小分叉：在当前子节点下选首个选项生成孙节点，回退两层到根，
+      // 再改选第二个选项生成兄弟节点，使图谱呈现 4 节点 / 3 条父子边的真实分叉树。
+      const countNodes = () =>
+        new Promise((resolve, reject) => {
+          const req = indexedDB.open("forkpage");
+          req.onerror = () => reject(req.error);
+          req.onsuccess = () => {
+            const db = req.result;
+            const tx = db.transaction("books", "readonly");
+            const all = tx.objectStore("books").getAll();
+            all.onsuccess = () => {
+              const bk = all.result.find((x) => x.id === "demo0");
+              resolve(bk ? bk.nodes.length : -1);
+            };
+            all.onerror = () => reject(all.error);
+          };
+        });
+      const waitCount = async (want, tries = 60) => {
+        for (let i = 0; i < tries; i++) {
+          if ((await countNodes()) >= want) return true;
+          await sleep(120);
+        }
+        return false;
+      };
+      const waitOptions = async (min = 1, tries = 60) => {
+        for (let i = 0; i < tries; i++) {
+          if (document.querySelectorAll(".option").length >= min) return true;
+          await sleep(120);
+        }
+        return false;
+      };
+
+      const beforeCount = await countNodes();
+      let branched = false;
+      if (document.querySelector(".option")) {
+        // 1) 当前子节点下选第一个选项 → 新增孙节点
+        document.querySelector(".option").click();
+        await waitCount(beforeCount + 1);
+        await sleep(200);
+        // 2) 回退两层：孙 → 子 → 根
+        document.querySelector(".backStep")?.click();
+        await waitOptions(1);
+        document.querySelector(".backStep")?.click();
+        await waitOptions(2);
+        await sleep(200);
+        // 3) 根节点改选第二个选项 → 新增兄弟节点，形成分叉
+        const rootOpts = [...document.querySelectorAll(".option")];
+        if (rootOpts[1]) {
+          rootOpts[1].click();
+          branched = await waitCount(beforeCount + 2);
+          await sleep(300);
+        }
+      }
+      const finalCount = await countNodes();
+
+      // 图谱 tab：图谱节点数必须与存档节点一一对应（GraphView 不过滤节点）。
+      [...document.querySelectorAll(".rtabs button")]
+        .find((b) => b.innerText.includes("图谱"))
+        .click();
+      for (let i = 0; i < 40; i++) {
+        if (document.querySelector(".graphSvg .nodeDot")) break;
+        await sleep(120);
+      }
+      await sleep(500);
+      const dotCount = document.querySelectorAll(".graphSvg .nodeDot").length;
+      const edgeCount = document.querySelectorAll(
+        ".graphSvg .edgeSolid, .graphSvg .edgeDash",
+      ).length;
+      const tabCount = document.querySelectorAll(".rtabs button").length;
+      if (tabCount !== 7)
+        return { error: "Reader tab 数量应为 7（剧情/原文/搜索/篇章/时间线/图谱/图鉴）", tabCount };
+      if (dotCount < 2 || dotCount !== finalCount)
+        return { error: "图谱节点数与 IndexedDB 存档不一致", keyword, dotCount, finalCount, edgeCount };
+      if (branched && (dotCount < 4 || edgeCount < 3))
+        return { error: "构造分叉后图谱节点/边数量异常", dotCount, edgeCount, finalCount };
+
+      // 点当前节点（无则第一个）→ 浮卡出现
+      const target =
+        document.querySelector(".gNode.current") ||
+        document.querySelector(".gNode");
+      target.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await sleep(300);
+      const card = document.querySelector(".graphCard");
+      const cardText = card?.textContent || "";
+      const hasJump = [...(card?.querySelectorAll("button") || [])].some((b) =>
+        b.innerText.includes("回到此节点"),
+      );
+      if (!card || !hasJump)
+        return { error: "节点浮卡或跳回按钮缺失", dotCount, cardText: cardText.slice(0, 120) };
+
+      // 浮卡跳回
+      [...card.querySelectorAll("button")]
+        .find((b) => b.innerText.includes("回到此节点"))
+        .click();
+      for (let i = 0; i < 40; i++) {
+        if (!document.querySelector(".graphView")) break;
+        await sleep(100);
+      }
+      const jumpedBack =
+        !document.querySelector(".graphView") &&
+        !!document.querySelector(".scene, .option, .ending");
+
+      // 重新打开图谱并停留在该视图，让步骤后的 11-graph 截图拍到分叉树。
+      [...document.querySelectorAll(".rtabs button")]
+        .find((b) => b.innerText.includes("图谱"))
+        ?.click();
+      for (let i = 0; i < 40; i++) {
+        if (document.querySelector(".graphSvg .nodeDot")) break;
+        await sleep(120);
+      }
+      await sleep(400);
+      return {
+        keyword,
+        hitCount,
+        markCount,
+        nodeHitCount,
+        backToPlay,
+        beforeCount,
+        finalCount,
+        branched,
+        dotCount,
+        edgeCount,
+        tabCount,
+        cardShown: true,
+        jumpedBack,
+      };
+    }),
+  );
+  await shot("11-graph");
+
+  // S10 流式开关 + 用量图表/CSV 入口：全新 profile 无真实请求，
+  // 因此 14 根零值柱照常渲染、CSV 按钮存在但禁用。
+  await run("s10_usage_stream_ui", () =>
+    evFn(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      document.querySelector('.rhead button[aria-label="返回书架"]')?.click();
+      for (let i = 0; i < 50; i++) {
+        if ([...document.querySelectorAll("header button")].some((b) => b.innerText.includes("API 设置")))
+          break;
+        await sleep(100);
+      }
+      [...document.querySelectorAll("header button")]
+        .find((b) => b.innerText.includes("API 设置"))
+        .click();
+      for (let i = 0; i < 40; i++) {
+        if (document.querySelector('[role="dialog"][aria-label="API 设置"]')) break;
+        await sleep(100);
+      }
+      const dlg = document.querySelector('[role="dialog"][aria-label="API 设置"]');
+      if (!dlg) return { error: "设置对话框未打开" };
+      const streamLabel = [...dlg.querySelectorAll("label")].find((l) =>
+        l.innerText.includes("流式输出"),
+      );
+      const streamCb = streamLabel?.querySelector('input[type="checkbox"]');
+      if (!streamCb) return { error: "缺少流式输出复选框" };
+      const defaultChecked = streamCb.checked;
+      streamCb.click();
+      await sleep(60);
+      const toggledOff = !streamCb.checked;
+      streamCb.click();
+      await sleep(60);
+      const toggledOn = streamCb.checked;
+      const barCount = dlg.querySelectorAll(".usageChart .uCol").length;
+      const csvBtn = [...dlg.querySelectorAll("button")].find((b) =>
+        b.innerText.includes("导出 CSV"),
+      );
+      const bookRows = dlg.querySelectorAll(".usageBooks .uBookRow").length;
+      dlg.querySelector(".usageChart")?.scrollIntoView({ block: "center" });
+      await sleep(300);
+      return {
+        defaultChecked,
+        toggledOff,
+        toggledOn,
+        barCount,
+        csvExists: !!csvBtn,
+        csvDisabled: csvBtn?.disabled ?? null,
+        bookRows,
+      };
+    }),
+  );
+  await shot("12-usage-stream");
 
   report.ok =
     Object.values(report.steps).every((s) => s.ok) &&

@@ -1,15 +1,19 @@
 import type { Book } from "./types";
 import { tianmingPlan } from "./tianmingPlan";
 import {
-  tianmingTree,
-  tianmingEntry,
+  TIANMING_CHAPTERS,
   TIANMING_TREE_VERSION,
-} from "./tianming";
+  tianmingEntry,
+} from "./tianming/meta";
 
-// 章节数与 public/novel-tianming.txt 的解析结果一致；正文仍在打开时从本地文件读取。
-const TIANMING_CHAPTERS = 338;
+/** 内置书 id 集合：删除墓碑判断等同步场景使用，避免拉入分支树。 */
+export const BUILTIN_IDS = ["tianming"];
 
-export const builtinBooks: Book[] = [
+/**
+ * 内置书的书架元信息（轻量，不含 148 个烘焙节点）。
+ * 完整可游玩书本由 ./builtinFull 的 loadBuiltinBook() 动态加载。
+ */
+export const builtinMetas: Book[] = [
   {
     id: "tianming",
     title: "请活到天明时分",
@@ -20,8 +24,7 @@ export const builtinBooks: Book[] = [
     arcs: tianmingPlan.arcs,
     roles: tianmingPlan.roles,
     rules: tianmingPlan.rules,
-    // 完整预制分支树：系统选项、死亡分支、跨篇继承全部即时可达，不调用模型。
-    nodes: tianmingTree,
+    nodes: [],
     current: tianmingEntry,
     prepared: TIANMING_CHAPTERS,
     treeVersion: TIANMING_TREE_VERSION,

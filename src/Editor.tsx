@@ -563,8 +563,8 @@ function NodeList(props: {
                 padding: "8px 10px",
                 background: active ? "#fff" : "#fbf9f2",
                 color: "var(--ink)",
-                border: `2px solid ${active ? "var(--red)" : "#d8d2c4"}`,
-                boxShadow: active ? "3px 3px 0 var(--red)" : "none",
+                border: `2px solid ${active ? "var(--accent)" : "#d8d2c4"}`,
+                boxShadow: active ? "3px 3px 0 var(--accent)" : "none",
                 cursor: "pointer",
               }}
             >
@@ -589,7 +589,7 @@ function NodeList(props: {
               <span className="row" style={{ marginTop: 6, gap: 6 }}>
                 {isEntry ? (
                   <span
-                    style={{ ...tagBase, background: "var(--red)", color: "#fff", borderColor: "var(--red)" }}
+                    style={{ ...tagBase, background: "var(--accent)", color: "#fff", borderColor: "var(--accent)" }}
                   >
                     <Flag size={11} />
                     入口
@@ -965,7 +965,7 @@ function IssueList({ issues }: { issues: Issue[] }) {
                   lineHeight: 1.6,
                   padding: "7px 10px",
                   background: isError ? "#fdecef" : "#fff7e0",
-                  borderLeft: `4px solid ${isError ? "var(--red)" : "#d9a400"}`,
+                  borderLeft: `4px solid ${isError ? "var(--accent)" : "#d9a400"}`,
                   color: isError ? "#a30022" : "#7a5b00",
                 }}
               >
