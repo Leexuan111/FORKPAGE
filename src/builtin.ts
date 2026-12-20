@@ -18,6 +18,7 @@ export const builtinMetas: Book[] = [
     id: "tianming",
     title: "请活到天明时分",
     source: "导入",
+    cover: 3,
     builtin: "/novel-tianming.txt",
     updated: 0,
     chapters: [],

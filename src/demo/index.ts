@@ -6,10 +6,11 @@ import { demo2 } from "./demo2";
 
 const demosData: Demo[] = [demo0, demo1, demo2];
 
-function toBook(d: Demo): Book {
+function toBook(d: Demo, cover: number): Book {
   return {
     id: d.id,
     title: d.title,
+    cover,
     roles: d.roles,
     rules: d.rules,
     source: "体验",
@@ -25,7 +26,7 @@ function toBook(d: Demo): Book {
   };
 }
 
-export const demos: Book[] = demosData.map(toBook);
+export const demos: Book[] = demosData.map((d, i) => toBook(d, i));
 
 export function isDemo(book: Book) {
   return book.source === "体验";

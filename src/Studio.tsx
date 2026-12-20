@@ -3,6 +3,7 @@ import { Feather, FileText, Wand2 } from "lucide-react";
 import { create } from "./ai";
 import { detect, encodings, parseChapters } from "./parse";
 import type { Book, Chapter, Config, Plan, Run, Save } from "./types";
+import { nextCoverIndex } from "./cover";
 
 type Props = {
   file?: File;
@@ -32,6 +33,7 @@ function book(
     source,
     chapters,
     id: crypto.randomUUID(),
+    cover: nextCoverIndex(),
     updated: Date.now(),
     prepared: 0,
     nodes: [],

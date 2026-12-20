@@ -43,6 +43,7 @@ const backupSchema = z.object({
     z.object({ name: str, max: num, initial: num, description: str }),
   ),
   prepared: num.optional(),
+  cover: z.number().int().min(0).max(9).optional(),
   nodes: z.array(
     z.object({
       id: str,
@@ -247,6 +248,7 @@ function App() {
           const currentExists = mergedNodes.some((n) => n.id === ex.current);
           const upgraded: Book = {
             ...ex,
+            cover: ex.cover ?? bk.cover,
             arcs: bk.arcs,
             roles: bk.roles,
             rules: bk.rules,

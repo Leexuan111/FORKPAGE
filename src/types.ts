@@ -57,6 +57,7 @@ export type Book = Plan & {
   prepared?: number; // 已分析完成的章节数
   builtin?: string; // 内置小说文件的地址
   treeVersion?: number; // 内置预制分支树版本，升级时合并新节点并重置入口
+  cover?: number; // 书架封面序号（0~9），新建书本时按顺序循环分配
 };
 export type Run = (job: (signal: AbortSignal) => Promise<void>) => void;
 export type Save = (book: Book) => Promise<Book>;

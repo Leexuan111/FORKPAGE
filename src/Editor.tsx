@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import type { Book, Rule, Step } from "./types";
+import { nextCoverIndex } from "./cover";
 
 /* =========================================================================
  * 岔页 FORKPAGE · 可视化分支剧本编辑器
@@ -291,7 +292,7 @@ function validate(d: Draft): Issue[] {
 }
 
 /** 严格按契约映射为 src/types.ts 的 Book */
-function buildBook(d: Draft, existingId?: string): Book {
+function buildBook(d: Draft, initial?: Book): Book {
   const roles = parseRoles(d.rolesText);
   const entryId = d.entryId;
   // 入口节点排到数组首位，保证 Reader 的 bakedEntry（首个 baked 且无 parent）与 current 一致
@@ -326,7 +327,8 @@ function buildBook(d: Draft, existingId?: string): Book {
   });
 
   const book: Book = {
-    id: existingId ?? crypto.randomUUID(),
+    id: initial?.id ?? crypto.randomUUID(),
+    cover: initial?.cover ?? nextCoverIndex(),
     title: d.title.trim(),
     source: "原创",
     updated: Date.now(),
@@ -1213,7 +1215,7 @@ export default function Editor(props: EditorProps) {
     if (currentIssues.some((i) => i.level === "error")) return;
     setSaving(true);
     try {
-      const book = buildBook(draft, initial?.id);
+      const book = buildBook(draft, initial);
       await onSave(book);
       onClose();
     } catch (e) {

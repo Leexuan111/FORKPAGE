@@ -24,58 +24,7 @@ import {
 import type { Book } from "./types";
 import { allEndingCounts } from "./endings";
 import { THEMES, type AppThemeId } from "./theme";
-
-function hash(title: string) {
-  return [...title].reduce((n, c) => n + c.charCodeAt(0), 0);
-}
-
-function Cover({ b }: { b: Book }) {
-  const n = hash(b.title) % 3;
-  return (
-    <svg viewBox="0 0 120 152" className="cover" aria-hidden="true">
-      <rect width="120" height="152" fill={`var(--cover-${n + 1})`} />
-      <circle cx="68" cy="61" r="39" fill="#ffebc5" />
-      <g fill="#13141b">
-        {n === 0 ? (
-          <>
-            <path d="M0 40h10v20h5V28h8v45h8V58h7v30h41V65h12V37h11v18h18v97H0Z" />
-            <path fill="#ead4ae" d="M49 105h22l39 47H5Z" />
-            <path d="M42 110V75q18-10 36 0v35z" />
-            <path fill="#fcd994" d="M47 79h26v12H47zm0 20h5v4h-5zm21 0h5v4h-5z" />
-            <path d="M58 110h4l22 42H32Z" />
-          </>
-        ) : n === 1 ? (
-          <>
-            <path fill="#ffefbe" d="M72 55L0 39V10Z" />
-            <path d="M57 115l7-57h13l6 57zM60 58V44l10-9 11 9v14Z" />
-            <path fill="#ffdf76" d="M64 46h13v9H64Z" />
-            <path d="M0 133l42-22 5-11 38-9 35 25v36H0Z" />
-            <path stroke="white" d="M0 110h28m-21 6h19m68 12h26m-16 5h16" />
-          </>
-        ) : (
-          <>
-            <path
-              d="M0 125l30-54 15 18 23-38 28 41 24-19v79H0"
-              opacity=".55"
-            />
-            <path d="M0 90l64 39 56-46v69H0Z M42 87h44v5H42zm5 9h34v3H47zm5-7h4v33h-4zm20 0h4v33h-4z" />
-            <path stroke="#151719" strokeWidth="4" d="M0 60L30 32l50-16M25 36L24 0" />
-            {Array.from({ length: 26 }, (_, i) => (
-              <circle
-                key={i}
-                cx={(i * 19) % 88}
-                cy={(i * 29) % 40}
-                r={(i % 6) + 1}
-                fill="#ecadb0"
-              />
-            ))}
-          </>
-        )}
-      </g>
-      <path stroke="#fff6" fill="none" d="M6 6h108v140H6z" />
-    </svg>
-  );
-}
+import { BookCover } from "./BookCover";
 
 export function Home({
   books,
@@ -324,7 +273,7 @@ export function Home({
                   }
                   onClick={() => (manage ? togglePick(b.id) : open(b))}
                 >
-                  <Cover b={b} />
+                  <BookCover b={b} index={i} />
                   <div className="bookInfo">
                     <small>{meta}</small>
                     <h3>{b.title}</h3>
