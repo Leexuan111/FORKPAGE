@@ -216,7 +216,7 @@ export function Home({
               删除所选{picked.length ? `（${picked.length}）` : ""}
             </button>
             <span className="muted">
-              管理模式下点击书籍可勾选；删除会一并清除本机游玩进度
+              点击书籍可勾选；书卡上的铅笔可重命名、垃圾桶可单本删除；删除会一并清除本机游玩进度
             </span>
             {hiddenCount > 0 && (
               <button className="restoreBtn" onClick={onRestoreDefaults}>

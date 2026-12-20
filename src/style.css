@@ -1279,9 +1279,12 @@ details summary {
   position: relative;
   min-width: 348px;
 }
-/* 管理模式下每张卡右侧的勾选框已足够，隐藏单卡工具列避免信息区被挤窄 */
-.book.manageable .bookTools {
+/* 单卡操作（重命名/删除）默认隐藏，进入书架管理模式后才出现 */
+.bookTools {
   display: none;
+}
+.book.manageable .bookTools {
+  display: flex;
 }
 .bookMain {
   flex: 1;
@@ -1303,7 +1306,6 @@ details summary {
   flex: 1;
 }
 .bookTools {
-  display: flex;
   flex-direction: column;
   justify-content: flex-start;
   gap: 7px;
