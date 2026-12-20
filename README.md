@@ -44,7 +44,8 @@
 - **可视化分支剧本编辑器**：首页「可视化剧本」打开全屏三栏编辑器（节点列表 / 节点表单 / 路由与数值），支持 1–7 篇、2–4 选项、死亡与跨篇通关、选项数值 delta、实时校验（id 唯一、跳转存在、正文长度等）与「填入最小示例」；保存为 `baked` 纯预制书，可被阅读器当零 API 分支树直接游玩。
 - **可安装 / 离线外壳**：提供 `manifest.webmanifest` 与手写 Service Worker（仅缓存同源静态资源，绝不拦截跨域模型请求），生产构建可安装到桌面并在离线时打开外壳。
 - **多模型协议支持**：OpenAI Chat Completions、OpenAI Responses、Anthropic Messages 三种协议，可自定义 Base URL、模型 ID 与完整 URL 开关。
-- **工程化**：`npm run build` 经 `vite.config.ts` 做 react / dexie+zod / lucide 分包；`npm run e2e` 是零依赖的 CDP 浏览器端到端冒烟（自动起独立端口 dev server 与独立 Chrome profile，覆盖书架、设置、编辑器、图鉴、固化与天明回归）；`npm run walk:demos` 与 `npm run metrics` 分别跑三书引擎漫游与字数 / 结局度量。
+- **内置使用教程**：首次进入自动弹出五章图文教程（开始方式 / 剧情操作 / 图鉴阅读 / 省额度 / 备份书架），之后由主页右上角「使用教程」随时手动打开，已读状态仅存本机。
+- **工程化**：`npm run build` 经 `vite.config.ts` 做 react / dexie+zod / lucide 分包；`npm run e2e` 是零依赖的 CDP 浏览器端到端冒烟（自动起独立端口 dev server 与全新 Chrome profile，覆盖首次教程、书架、设置、编辑器、图鉴、固化与天明回归）；`npm run walk:demos` 与 `npm run metrics` 分别跑三书引擎漫游与字数 / 结局度量。
 
 ---
 
@@ -75,6 +76,10 @@ npm run dev
 ---
 
 ## 操作指南
+
+### 0. 首次进入：使用教程
+
+首次打开站点会自动弹出「使用教程」（含开始方式、剧情操作与快捷键、图鉴与阅读偏好、省 API 指南、备份与书架五部分），关闭后不再自动弹出（已读标记存于 `localStorage` 键 `fork-tutorial-seen-v1`）；之后随时可点主页右上角的 **使用教程** 按钮再次打开。阅读器侧栏不再放置教程卡片，操作要点统一收归此弹窗。
 
 ### 1. 不配置 API，先试玩
 

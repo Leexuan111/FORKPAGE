@@ -1237,11 +1237,6 @@ export default function Reader({
               </p>
             </div>
           )}
-          <div className="card tips">
-            <h3>怎么玩</h3>
-            <p>选择会改变数值与人物关系，危险行动前会有提示。</p>
-            <p>数字键 1-9 快速选择，Esc 回退一步；想换结局可到时间线跳转。</p>
-          </div>
         </aside>
       </div>
     </div>

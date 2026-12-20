@@ -6,6 +6,7 @@ import { Home } from "./Home";
 import Reader from "./Reader";
 import Studio from "./Studio";
 import Editor from "./Editor";
+import Tutorial, { TUTORIAL_SEEN_KEY } from "./Tutorial";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { demos } from "./demo";
 import { builtinBooks } from "./builtin";
@@ -136,6 +137,22 @@ function App() {
   const [urlOpen, setUrlOpen] = useState(false);
   const [urlDraft, setUrlDraft] = useState("");
   const [editorOpen, setEditorOpen] = useState(false);
+  // 使用教程：仅首次进入（本机没有已读标记）自动弹出，之后由主页右上角入口手动打开。
+  const [tutorialOpen, setTutorialOpen] = useState<boolean>(() => {
+    try {
+      return !localStorage.getItem(TUTORIAL_SEEN_KEY);
+    } catch {
+      return true;
+    }
+  });
+  const closeTutorial = () => {
+    setTutorialOpen(false);
+    try {
+      localStorage.setItem(TUTORIAL_SEEN_KEY, String(Date.now()));
+    } catch {
+      /* 隐私模式等场景忽略 */
+    }
+  };
   const [toast, setToast] = useState("");
   const [hiddenIds, setHiddenIds] = useState<string[]>(() => {
     try {
@@ -456,8 +473,10 @@ function App() {
             setUrlDraft("");
             setUrlOpen(true);
           }}
+          showTutorial={() => setTutorialOpen(true)}
         />
       )}
+      {tutorialOpen && <Tutorial onClose={closeTutorial} />}
       {editorOpen && (
         <Editor
           onClose={() => setEditorOpen(false)}

@@ -723,11 +723,6 @@ progress {
   display: block;
   margin-bottom: 6px;
 }
-.card.tips p {
-  font-size: 14px;
-  color: #555;
-  margin-top: 8px;
-}
 .emptyCard {
   text-align: center;
   display: grid;
@@ -1120,9 +1115,6 @@ details summary {
     position: static;
     grid-template-columns: 1fr 1fr;
   }
-  .card.tips {
-    grid-column: span 2;
-  }
   .rhead {
     gap: 12px;
     flex-wrap: wrap;
@@ -1141,9 +1133,6 @@ details summary {
 @media (max-width: 620px) {
   .rside {
     grid-template-columns: 1fr;
-  }
-  .card.tips {
-    grid-column: auto;
   }
   .scene {
     font-size: 17px;
@@ -1692,6 +1681,213 @@ button.endingCard:hover:not(:disabled) {
   }
   .speakBtn {
     margin-left: 0;
+  }
+}
+
+/* ===== 主页头部按钮组与使用教程弹窗 ===== */
+.headActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+header .tutorialEntry {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 4px 4px var(--red);
+}
+header .tutorialEntry:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+.tutorialPanel {
+  width: min(880px, 100%);
+}
+.tuInside {
+  display: grid;
+  gap: 18px;
+}
+.tuNav {
+  position: sticky;
+  top: 45px;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 0;
+  margin: -2px 0 2px;
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  backdrop-filter: blur(4px);
+  border-bottom: 2px dashed #12111533;
+}
+.tuChip {
+  padding: 6px 13px;
+  font-size: 13px;
+  font-weight: 700;
+  border: 1.5px solid var(--ink);
+  background: #fffdf7;
+  color: var(--ink);
+  box-shadow: 2px 2px 0 #12111526;
+  border-radius: 999px;
+  transform: none;
+}
+.tuChip:hover {
+  background: var(--ink);
+  color: var(--paper);
+  transform: translateY(-1px);
+}
+.tuSection {
+  display: grid;
+  gap: 12px;
+  scroll-margin-top: 64px;
+}
+.tuH2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 18px;
+  padding-bottom: 8px;
+  border-bottom: 3px solid var(--ink);
+}
+.tuH2 svg {
+  color: var(--red);
+  flex-shrink: 0;
+}
+.tuGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.tuItem {
+  display: flex;
+  gap: 11px;
+  border: 2px solid var(--ink);
+  background: #fffdf7;
+  padding: 13px 14px;
+  box-shadow: 3px 3px 0 #1211151a;
+}
+.tuIcon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1.5px solid var(--ink);
+  background: var(--paper);
+  color: var(--red);
+}
+.tuItem b {
+  display: block;
+  font-size: 14.5px;
+  margin-bottom: 4px;
+}
+.tuItem p {
+  font-size: 13px;
+  line-height: 1.75;
+  color: #3c3a42;
+  white-space: normal;
+}
+.tuList {
+  margin: 0;
+  padding-left: 4px;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+.tuList li {
+  position: relative;
+  padding-left: 22px;
+  font-size: 13.5px;
+  line-height: 1.8;
+  color: #3c3a42;
+}
+.tuList li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 11px;
+  width: 8px;
+  height: 8px;
+  background: var(--red);
+  transform: rotate(45deg);
+}
+.tuList li svg {
+  vertical-align: -3px;
+  margin: 0 2px;
+  color: var(--ink);
+}
+.tuList em {
+  font-style: normal;
+  color: var(--red);
+  font-weight: 700;
+}
+.tuList kbd,
+.tuItem kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 1px 6px;
+  margin: 0 2px;
+  font-size: 12px;
+  font-family: inherit;
+  font-weight: 800;
+  text-align: center;
+  border: 1.5px solid var(--ink);
+  border-bottom-width: 3px;
+  border-radius: 5px;
+  background: #fff;
+  color: var(--ink);
+}
+.tuNote {
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: #6b6872;
+  border-left: 4px solid var(--red);
+  padding: 8px 12px;
+  background: #fffdf7;
+  white-space: normal;
+}
+.tuFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  border-top: 2px dashed #12111533;
+  padding-top: 16px;
+}
+.tuFooter span {
+  font-size: 12.5px;
+  color: #6b6872;
+  flex: 1;
+  min-width: 220px;
+}
+.tuStart {
+  padding: 12px 26px;
+  font-size: 15px;
+}
+@media (max-width: 620px) {
+  .headActions {
+    gap: 8px;
+  }
+  header .tutorialEntry,
+  header button {
+    padding: 8px 11px;
+    font-size: 13px;
+  }
+  .tuGrid {
+    grid-template-columns: 1fr;
+  }
+  .tuNav {
+    top: 41px;
+  }
+  .tuFooter {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .tuStart {
+    width: 100%;
   }
 }
 

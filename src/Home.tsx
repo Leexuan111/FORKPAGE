@@ -18,6 +18,7 @@ import {
   Trophy,
   Workflow,
   Link2,
+  CircleHelp,
 } from "lucide-react";
 import type { Book } from "./types";
 import { allEndingCounts } from "./endings";
@@ -88,6 +89,7 @@ export function Home({
   onRestoreDefaults,
   createScript,
   importUrl,
+  showTutorial,
 }: {
   books: Book[];
   open: (b: Book) => void;
@@ -106,6 +108,8 @@ export function Home({
   createScript?: () => void;
   /** 从 URL 导入 JSON 剧本 */
   importUrl?: () => void;
+  /** 打开使用教程弹窗 */
+  showTutorial?: () => void;
 }) {
   const shelf = useRef<HTMLDivElement>(null);
   const [manage, setManage] = useState(false);
@@ -127,10 +131,23 @@ export function Home({
             <b>岔页</b>
             <strong>FORKPAGE</strong>
           </div>
-          <button onClick={settings}>
-            <Settings2 size={18} />
-            API 设置
-          </button>
+          <div className="headActions">
+            {showTutorial && (
+              <button
+                type="button"
+                className="tutorialEntry"
+                onClick={showTutorial}
+                title="查看使用教程"
+              >
+                <CircleHelp size={18} />
+                使用教程
+              </button>
+            )}
+            <button onClick={settings}>
+              <Settings2 size={18} />
+              API 设置
+            </button>
+          </div>
         </header>
         <img className="art" src="/story.svg" alt="书页上展开的岔路与城市" />
         <div className="intro">

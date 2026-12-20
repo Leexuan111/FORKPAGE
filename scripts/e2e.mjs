@@ -22,7 +22,8 @@ import path from "node:path";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.E2E_PORT || 9340);
 const PROFILE =
-  process.env.E2E_PROFILE || path.join(ROOT, "node_modules/.cache/chrome-prof-e2e");
+  process.env.E2E_PROFILE ||
+  path.join(ROOT, "node_modules/.cache/chrome-prof-e2e-" + Date.now());
 const SHOT_DIR = path.join(ROOT, "node_modules/.cache/shots-e2e");
 const REPORT = path.join(ROOT, "node_modules/.cache/e2e-report.json");
 const CHROME =
@@ -228,6 +229,76 @@ async function main() {
   try {
   if (OWN_SERVER) await startVite();
   const { evFn, shot, run } = await startChrome();
+
+  // S0a 首次进入：使用教程自动弹窗，内容完整，目录可跳转。
+  await run("s0a_tutorial_auto_open", () =>
+    evFn(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      let panel = null;
+      for (let i = 0; i < 50; i++) {
+        panel = document.querySelector(".tutorialPanel");
+        if (panel) break;
+        await sleep(120);
+      }
+      if (!panel) return { error: "全新 profile 首次进入未自动弹出使用教程" };
+      const chips = panel.querySelectorAll(".tuChip").length;
+      const text = panel.innerText;
+      const result = {
+        autoOpened: true,
+        chips,
+        hasStartWays: text.includes("四种方式开始一个故事"),
+        hasApiSaving: text.includes("省 API 额度"),
+        hasEditor: text.includes("可视化剧本编辑器"),
+        hasShortcuts: text.includes("Esc"),
+        hasFooterHint: text.includes("使用教程"),
+      };
+      if (chips !== 5) return { error: "教程目录应为 5 个锚点", ...result };
+      if (!result.hasStartWays || !result.hasApiSaving || !result.hasEditor || !result.hasShortcuts)
+        return { error: "教程内容缺项", ...result };
+      // 点第一个目录 chip，平滑滚动不应报错。
+      panel.querySelector(".tuChip").click();
+      await sleep(500);
+      return result;
+    }),
+  );
+  await shot("00-tutorial-auto");
+
+  // S0b 关闭教程 → 已读标记写入 → 主页入口可再次打开 → X 可关。
+  await run("s0b_tutorial_close_reopen", () =>
+    evFn(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const panel0 = document.querySelector(".tutorialPanel");
+      panel0.querySelector(".tuStart").click();
+      for (let i = 0; i < 30; i++) {
+        if (!document.querySelector(".tutorialPanel")) break;
+        await sleep(100);
+      }
+      const closedByStart = !document.querySelector(".tutorialPanel");
+      const seen = localStorage.getItem("fork-tutorial-seen-v1");
+      const entry = [...document.querySelectorAll("header .headActions button")].find((b) =>
+        b.innerText.includes("使用教程"),
+      );
+      if (!entry) return { error: "主页右上角缺少使用教程入口", closedByStart, seenSet: !!seen };
+      entry.click();
+      for (let i = 0; i < 30; i++) {
+        if (document.querySelector(".tutorialPanel")) break;
+        await sleep(100);
+      }
+      const reopened = !!document.querySelector(".tutorialPanel");
+      document
+        .querySelector('.tutorialPanel .bar button[aria-label="关闭教程"]')
+        .click();
+      for (let i = 0; i < 30; i++) {
+        if (!document.querySelector(".tutorialPanel")) break;
+        await sleep(100);
+      }
+      const closedByX = !document.querySelector(".tutorialPanel");
+      const out = { closedByStart, seenSet: !!seen, entryExists: true, reopened, closedByX };
+      if (!closedByStart || !seen || !reopened || !closedByX)
+        return { error: "教程关闭/重开链路异常", ...out };
+      return out;
+    }),
+  );
 
   // S1 书架首屏：默认 4 本书、工具按钮隐藏、两个新入口存在。
   await run("s1_home_defaults", () =>
@@ -506,8 +577,15 @@ async function main() {
       (same || document.querySelector(".option")).click();
       await sleep(700);
       const n2 = await countNodes();
-      const out = { firstLabel: firstLabel.slice(0, 30), n1, n2, noDuplicate: n1 === n2 && n1 > 0 };
+      const out = {
+        firstLabel: firstLabel.slice(0, 30),
+        n1,
+        n2,
+        noDuplicate: n1 === n2 && n1 > 0,
+        tipsCardRemoved: !document.querySelector(".card.tips"),
+      };
       if (!out.noDuplicate) return { error: "回退重选后节点数发生增长，选项固化可能失效", ...out };
+      if (!out.tipsCardRemoved) return { error: "书本内旧教程卡片仍然存在", ...out };
       return out;
     }),
   );
