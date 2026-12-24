@@ -72,3 +72,11 @@ export function allEndingCounts(): Record<string, number> {
     Object.entries(store).map(([id, list]) => [id, list.length]),
   );
 }
+
+/** 成就报告用：扁平化读取全部书的结局记录，按抵达时间倒序。 */
+export function getAllEndings(): EndingRecord[] {
+  const store = readStore();
+  return Object.values(store)
+    .flat()
+    .sort((a, b) => b.at - a.at);
+}

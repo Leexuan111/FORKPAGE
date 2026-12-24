@@ -32,6 +32,21 @@ export function isDemo(book: Book) {
   return book.source === "体验";
 }
 
+/**
+ * 成就报告口径：统计三本体验剧本固定树中带 dead/clear 结果的节点总数
+ * （含陨落与通关/过场节点）。纯本地数据遍历，不触发任何网络请求。
+ */
+export function countDemoEndings(): number {
+  return demosData.reduce(
+    (sum, d) =>
+      sum +
+      Object.values(d.nodes).filter(
+        (n) => n.result === "dead" || n.result === "clear",
+      ).length,
+    0,
+  );
+}
+
 function turnFrom(
   demo: Demo,
   book: Book,

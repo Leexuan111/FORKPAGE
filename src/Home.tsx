@@ -20,11 +20,15 @@ import {
   Link2,
   CircleHelp,
   Palette,
+  Award,
 } from "lucide-react";
 import type { Book } from "./types";
 import { allEndingCounts } from "./endings";
 import { THEMES, type AppThemeId } from "./theme";
 import { BookCover } from "./BookCover";
+// 注：组件文件名使用 AchievementsPanel.tsx —— Windows 大小写不敏感文件系统上
+// "./Achievements" 会与纯函数模块 "./achievements.ts" 发生解析冲突（TS1261/TS2724）。
+import { Achievements } from "./AchievementsPanel";
 
 export function Home({
   books,
@@ -70,6 +74,7 @@ export function Home({
   const shelf = useRef<HTMLDivElement>(null);
   const [manage, setManage] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
+  const [achOpen, setAchOpen] = useState(false);
   const savedSet = new Set(savedIds);
   const endingCounts = allEndingCounts();
   const allPicked = books.length > 0 && picked.length === books.length;
@@ -88,6 +93,16 @@ export function Home({
             <strong>FORKPAGE</strong>
           </div>
           <div className="headActions">
+            <button
+              type="button"
+              className="achieveEntry"
+              data-testid="achievements-open"
+              onClick={() => setAchOpen(true)}
+              title="查看成就徽章与我的岔路阅读报告"
+            >
+              <Award size={18} />
+              成就报告
+            </button>
             <label
               className="themePick"
               title="切换应用配色（不影响阅读器内的背景主题）"
@@ -354,6 +369,11 @@ export function Home({
           </a>
         </p>
       </footer>
+      <Achievements
+        open={achOpen}
+        onClose={() => setAchOpen(false)}
+        shelfBooks={books}
+      />
     </main>
   );
 }

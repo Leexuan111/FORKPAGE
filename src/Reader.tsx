@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   ArrowLeft,
   BookMarked,
+  Clapperboard,
   Clock3,
   Download,
   Loader2,
@@ -16,6 +17,7 @@ import {
   Volume2,
   Wand2,
   Workflow,
+  X,
 } from "lucide-react";
 import { turn } from "./ai";
 // demoTurn 仅在游玩体验书时动态 import("./demo")，避免三本体验剧本进入 Reader 主依赖。
@@ -45,6 +47,29 @@ type ReaderPrefs = {
 };
 
 const PREFS_KEY = "fork-reader-prefs-v1";
+
+// 自动剧场模式：仅本机视觉/自动播放偏好，不影响手动阅读的任何既有逻辑。
+type TheaterSpeed = "slow" | "normal" | "fast";
+const THEATER_USED_KEY = "fork-theater-used";
+const THEATER_SPEED_KEY = "fork-theater-speed";
+const THEATER_CONF: Record<
+  TheaterSpeed,
+  { label: string; charMs: number; dwellMs: number }
+> = {
+  slow: { label: "慢", charMs: 52, dwellMs: 2600 },
+  normal: { label: "标准", charMs: 28, dwellMs: 1800 },
+  fast: { label: "快", charMs: 14, dwellMs: 1000 },
+};
+
+function loadTheaterSpeed(): TheaterSpeed {
+  try {
+    const v = localStorage.getItem(THEATER_SPEED_KEY);
+    if (v === "slow" || v === "normal" || v === "fast") return v;
+  } catch {
+    /* localStorage 不可用时使用默认速度 */
+  }
+  return "normal";
+}
 
 function loadPrefs(): ReaderPrefs {
   const fallback: ReaderPrefs = {
@@ -181,6 +206,12 @@ export default function Reader({
   );
   const [bookUsage, setBookUsage] = useState(0);
   const [speaking, setSpeaking] = useState(false);
+  // 自动剧场模式状态（默认关闭，绝不影响普通手动阅读）。
+  const [theater, setTheater] = useState(false);
+  const [theaterSpeed, setTheaterSpeed] =
+    useState<TheaterSpeed>(loadTheaterSpeed);
+  const [typedCount, setTypedCount] = useState(0);
+  const [theaterHint, setTheaterHint] = useState("");
   const scrollBox = useRef<HTMLDivElement>(null);
   const index = new Map(b.nodes.map((n, i) => [n.id, i + 1]));
   const currentArc = p ? b.arcs[p.arc] : undefined;
@@ -483,6 +514,136 @@ export default function Reader({
     void advance("继承结局，进入下一篇", parent);
   }
 
+  /* ---------------------------- 自动剧场模式逻辑 ---------------------------- */
+
+  function toggleTheater() {
+    if (theater) {
+      setTheater(false);
+      return;
+    }
+    // 开启即写入成就统计标记（仅本机 localStorage）。
+    try {
+      localStorage.setItem(THEATER_USED_KEY, "1");
+    } catch {
+      /* localStorage 不可用时忽略，不影响播放 */
+    }
+    setTheaterHint("");
+    setTypedCount(0);
+    setTheater(true);
+  }
+
+  // 速度偏好持久化 fork-theater-speed。
+  useEffect(() => {
+    try {
+      localStorage.setItem(THEATER_SPEED_KEY, theaterSpeed);
+    } catch {
+      /* ignore */
+    }
+  }, [theaterSpeed]);
+
+  // 切换节点（含自动/手动跳转）时重置打字进度与暂停提示。
+  useEffect(() => {
+    setTypedCount(0);
+    setTheaterHint("");
+  }, [p?.id]);
+
+  // 打字机：剧场模式下按中文字符逐字推进；速度切换不打断当前节点已打出的进度。
+  // interval 在依赖变更/关闭剧场/组件卸载时由 cleanup 统一清理。
+  useEffect(() => {
+    if (!theater || !p) return;
+    const total = Array.from(p.scene).length;
+    const timer = window.setInterval(() => {
+      setTypedCount((c) => {
+        if (c >= total) {
+          window.clearInterval(timer);
+          return total;
+        }
+        return c + 1;
+      });
+    }, THEATER_CONF[theaterSpeed].charMs);
+    return () => window.clearInterval(timer);
+  }, [theater, p, theaterSpeed]);
+
+  // 自动推进：打字结束 → 按当前速度停留 → 复用现有 chooseOption 选择
+  // 「第一个真实可见且可点击」的选项；结局节点自动关闭剧场，结局流程完全保持原样。
+  useEffect(() => {
+    if (!theater || !p) return;
+    if (p.end !== "play") {
+      setTheater(false);
+      return;
+    }
+    // 流式生成中 / 整本剧本水合中：等待，绝不触发自动选择或网络请求。
+    if (pending || hydrating) return;
+    const total = Array.from(p.scene).length;
+    if (typedCount < total) return; // 打字尚未完成。
+
+    const dwellMs = THEATER_CONF[theaterSpeed].dwellMs;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      const root = scrollBox.current;
+      const buttons = root
+        ? Array.from(
+            root.querySelectorAll<HTMLButtonElement>(".options .option"),
+          )
+        : [];
+      // 以真实可见、未禁用、有布局尺寸的选项为准（隐藏/禁用选项不选）。
+      const target = buttons.find((el) => {
+        if (el.disabled) return false;
+        const rect = el.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return false;
+        return el.offsetParent !== null;
+      });
+      if (!target) {
+        // 选项尚未渲染/正在加载：不做任何点击，等下一次状态变化后重新计时。
+        setTheaterHint("选项加载中，请稍候…");
+        return;
+      }
+      const attr = target.getAttribute("data-option-index");
+      const idx =
+        attr !== null && Number.isInteger(Number(attr))
+          ? Number(attr)
+          : buttons.indexOf(target);
+      const option = p.options[idx];
+      if (option === undefined) {
+        setTheaterHint("请手动选择");
+        return;
+      }
+      // 安全闸：自动选择只走本地即时分支——体验剧本走本地 demoTurn 引擎，
+      // 普通书仅当该选项已固化路由到本机节点时才点击；否则暂停并提示手动选择，
+      // 绝不因自动播放触发真实 AI 网络请求。
+      const localRoute =
+        demo ||
+        (() => {
+          const tid = p.next?.[idx];
+          return Boolean(tid && b.nodes.some((n) => n.id === tid));
+        })();
+      if (!localRoute) {
+        setTheaterHint("该分支需要 AI 生成，请手动选择");
+        return;
+      }
+      setTheaterHint("");
+      // 复用现有选项处理函数（内部已包含固化跳转/兜底生成的完整调用链）。
+      chooseOption(option, idx, p);
+    }, dwellMs);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+    // chooseOption 为组件内函数声明（每次渲染重建），其行为只依赖下列响应式数据。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    theater,
+    p,
+    pending,
+    hydrating,
+    typedCount,
+    theaterSpeed,
+    demo,
+    b.nodes,
+  ]);
+
   function backup() {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(
@@ -498,6 +659,20 @@ export default function Reader({
     node = b.nodes.find((n) => n.id === node?.parent);
     if (node) trail.unshift(node);
   }
+
+  // 剧场打字机的渲染派生值（关闭剧场时 article 直接渲染完整 p.scene，与旧行为一致）。
+  const theaterChars = theater && p ? Array.from(p.scene) : [];
+  const theaterTotal = theaterChars.length;
+  const theaterText = theaterChars.slice(0, typedCount).join("");
+  const theaterTyping = Boolean(theater && p && typedCount < theaterTotal);
+  const theaterDwelling = Boolean(
+    theater &&
+      p &&
+      p.end === "play" &&
+      !pending &&
+      !hydrating &&
+      !theaterTyping,
+  );
 
   // 烘焙书的预制入口（无 parent 的 baked 根节点），供“回到主线起点”使用。
   const bakedEntry = b.nodes.find((n) => n.baked && !n.parent);
@@ -637,6 +812,79 @@ export default function Reader({
         <main className="rcol" ref={scrollBox}>
           {view === "play" && (
             <>
+              {theater && p && (
+                <div
+                  className="theaterBar"
+                  data-testid="theater-bar"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <span
+                    className={
+                      "theaterDot" + (theaterDwelling ? " dwell" : "")
+                    }
+                  />
+                  <b className="theaterBarName">剧场播放中</b>
+                  <span
+                    className="theaterSpeeds"
+                    role="group"
+                    aria-label="剧场播放速度"
+                  >
+                    {(
+                      [
+                        ["slow", "慢"],
+                        ["normal", "标准"],
+                        ["fast", "快"],
+                      ] as Array<[TheaterSpeed, string]>
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        data-speed={id}
+                        className={
+                          "theaterSpeedBtn" +
+                          (theaterSpeed === id ? " on" : "")
+                        }
+                        aria-pressed={theaterSpeed === id}
+                        onClick={() => setTheaterSpeed(id)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </span>
+                  <span
+                    className={
+                      "theaterHint" + (theaterHint ? " show" : "")
+                    }
+                  >
+                    {theaterHint || "打完字将自动选择第一个可见选项"}
+                  </span>
+                  <button
+                    type="button"
+                    className="theaterExit"
+                    data-testid="theater-exit"
+                    onClick={() => setTheater(false)}
+                    title="退出自动剧场，恢复手动阅读"
+                  >
+                    <X size={14} />
+                    退出剧场
+                  </button>
+                  <span
+                    className="theaterProgressTrack"
+                    data-testid="theater-progress"
+                  >
+                    {theaterDwelling && (
+                      <i
+                        key={`${p.id}-${theaterSpeed}-${typedCount}`}
+                        className="theaterProgressRun"
+                        style={{
+                          animationDuration: `${THEATER_CONF[theaterSpeed].dwellMs}ms`,
+                        }}
+                      />
+                    )}
+                  </span>
+                </div>
+              )}
               {!p && (
                 <div className="emptyCard">
                   <Wand2 size={34} />
@@ -678,6 +926,23 @@ export default function Reader({
                     <span className="saved">已自动保存</span>
                     <button
                       type="button"
+                      className={
+                        "theaterToggle" + (theater ? " on" : "")
+                      }
+                      data-testid="theater-toggle"
+                      aria-pressed={theater}
+                      onClick={toggleTheater}
+                      title={
+                        theater
+                          ? "退出自动剧场模式"
+                          : "进入自动剧场：打字机播放并自动选择第一个选项"
+                      }
+                    >
+                      <Clapperboard size={14} />
+                      剧场模式
+                    </button>
+                    <button
+                      type="button"
                       className={`speakBtn${speaking ? " on" : ""}`}
                       onClick={toggleSpeak}
                       title={speaking ? "停止朗读" : "朗读当前场景（本机语音，不耗 API）"}
@@ -691,7 +956,12 @@ export default function Reader({
                       {node.scene}
                     </p>
                   ))}
-                  <article className="scene">{p.scene}</article>
+                  <article className="scene">
+                    {theater ? theaterText : p.scene}
+                    {theaterTyping && (
+                      <span className="twCaret" aria-hidden="true" />
+                    )}
+                  </article>
 
                   {pending ? (
                     <Generating
@@ -705,6 +975,7 @@ export default function Reader({
                           <button
                             className="option"
                             key={i}
+                            data-option-index={i}
                             style={{ animationDelay: `${i * 70}ms` }}
                             onClick={() => chooseOption(option, i, p)}
                           >
